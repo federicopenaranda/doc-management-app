@@ -35,11 +35,11 @@ describe('DocumentTypesService', () => {
     expect(repo.list).toHaveBeenCalledWith('c1');
 
     await service.create('u1', input);
-    expect(repo.create).toHaveBeenCalledWith('c1', input);
+    expect(repo.create).toHaveBeenCalledWith('c1', input, 'u1');
     await service.update('u1', 't1', input);
-    expect(repo.update).toHaveBeenCalledWith('c1', 't1', input);
+    expect(repo.update).toHaveBeenCalledWith('c1', 't1', input, 'u1');
     await service.setEnabled('u1', 't1', false);
-    expect(repo.setEnabled).toHaveBeenCalledWith('c1', 't1', false);
+    expect(repo.setEnabled).toHaveBeenCalledWith('c1', 't1', false, 'u1');
     await service.archive('u1', 't1');
     expect(repo.archive).toHaveBeenCalledWith('c1', 't1', 'u1');
   });

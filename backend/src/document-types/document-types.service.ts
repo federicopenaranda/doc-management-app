@@ -42,7 +42,11 @@ export class DocumentTypesService {
     input: DocumentTypeInput,
   ): Promise<DocumentType> {
     return saved(
-      await this.documentTypes.create(await this.clientOf(userId), input),
+      await this.documentTypes.create(
+        await this.clientOf(userId),
+        input,
+        userId,
+      ),
     );
   }
 
@@ -52,7 +56,12 @@ export class DocumentTypesService {
     input: DocumentTypeInput,
   ): Promise<DocumentType> {
     return saved(
-      await this.documentTypes.update(await this.clientOf(userId), id, input),
+      await this.documentTypes.update(
+        await this.clientOf(userId),
+        id,
+        input,
+        userId,
+      ),
     );
   }
 
@@ -65,6 +74,7 @@ export class DocumentTypesService {
       await this.clientOf(userId),
       id,
       enabled,
+      userId,
     );
     if (!type) throw new NotFoundException(NOT_FOUND);
     return type;

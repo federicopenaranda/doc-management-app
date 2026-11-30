@@ -21,7 +21,14 @@ export class DocumentTypesPage {
   private readonly api = inject(DocumentTypesApi);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly columns = ['name', 'documentType', 'status', 'actions'];
+  protected readonly columns = [
+    'name',
+    'documentType',
+    'status',
+    'createdBy',
+    'updatedBy',
+    'actions',
+  ];
   protected readonly kindLabel = documentTypeLabel;
   protected readonly state = signal<LoadState>('loading');
   protected readonly types = signal<DocumentType[]>([]);

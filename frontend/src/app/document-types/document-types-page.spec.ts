@@ -11,10 +11,19 @@ const type = (over: Partial<DocumentType>): DocumentType => ({
   enabled: true,
   createdAt: '2026-11-30T12:00:00.000Z',
   updatedAt: '2026-11-30T12:00:00.000Z',
+  createdByName: 'Ana García',
+  updatedByName: 'Luis Pérez',
   ...over,
 });
 const invoice = type({});
-const contracts = type({ id: 't2', name: 'Contracts', documentType: 'record_set', enabled: false });
+const contracts = type({
+  id: 't2',
+  name: 'Contracts',
+  documentType: 'record_set',
+  enabled: false,
+  createdByName: null,
+  updatedByName: null,
+});
 
 async function setup(list: () => Promise<DocumentType[]>) {
   const api = {
@@ -57,6 +66,21 @@ describe('DocumentTypesPage', () => {
     expect(screen.getByRole('link', { name: 'Edit Invoice' }).getAttribute('href')).toBe(
       '/document-types/t1/edit',
     );
+  });
+
+  it('shows who created and who last updated each type, a dash when nobody is recorded', async () => {
+    await setup(async () => [invoice, contracts]);
+
+    const table = await screen.findByRole('table');
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent?.trim());
+    expect(headers).toContain('Created by');
+    expect(headers).toContain('Updated by');
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1].textContent).toContain('Ana García');
+    expect(rows[1].textContent).toContain('Luis Pérez');
+    expect(rows[2].textContent).toContain('—');
   });
 
   it('disables and enables a type, updating its row', async () => {
