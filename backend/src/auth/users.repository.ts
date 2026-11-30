@@ -171,6 +171,16 @@ export class UsersRepository {
     return rows[0]?.storage_folder ?? null;
   }
 
+  /** The rule for managing document types, in one place: the client of an active admin whose client is not disabled. */
+  async adminClientOf(userId: string): Promise<string | null> {
+    if (!this.db) throw new Error('The database feature is not enabled');
+    const { rows } = await this.db.pool.query<{ client_id: string }>(
+      `SELECT users.client_id FROM users JOIN clients ON clients.id = users.client_id WHERE users.id = $1 AND users.is_active AND users.archived_at IS NULL AND clients.disabled_at IS NULL AND EXISTS (SELECT 1 FROM user_roles WHERE user_roles.user_id = users.id AND user_roles.revoked_at IS NULL AND user_roles.role_key = 'admin')`,
+      [userId],
+    );
+    return rows[0]?.client_id ?? null;
+  }
+
   async getSummary(id: string): Promise<UserSummary | null> {
     if (!this.db) throw new Error('The database feature is not enabled');
     const { rows } = await this.db.pool.query<SummaryRow>(

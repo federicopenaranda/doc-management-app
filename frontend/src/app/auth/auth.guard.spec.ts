@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CanMatchFn, Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import { authGuard, uploadGuard } from './auth.guard';
+import { authGuard, docTypesGuard, uploadGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 function run(authenticated: boolean) {
@@ -68,5 +68,40 @@ describe('uploadGuard', () => {
     const { result } = runUpload(null);
 
     expect(await result).toBeInstanceOf(UrlTree);
+  });
+});
+
+describe('docTypesGuard', () => {
+  function runDocTypes(
+    initial: { canManageDocTypes: boolean } | null,
+    loaded?: { canManageDocTypes: boolean },
+  ) {
+    const currentUser = signal(initial);
+    const loadCurrentUser = vi.fn(() => {
+      if (loaded) currentUser.set(loaded);
+      return Promise.resolve();
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: AuthService, useValue: { currentUser, loadCurrentUser } }],
+    });
+    return Promise.resolve(
+      TestBed.runInInjectionContext(() =>
+        docTypesGuard({} as Route, [] as UrlSegment[], {} as Parameters<CanMatchFn>[2]),
+      ),
+    );
+  }
+
+  it('lets a client admin through', async () => {
+    expect(await runDocTypes({ canManageDocTypes: true })).toBe(true);
+  });
+
+  it('loads the user first when nobody is loaded yet', async () => {
+    expect(await runDocTypes(null, { canManageDocTypes: true })).toBe(true);
+  });
+
+  it('sends anyone else to the home page', async () => {
+    const url = (await runDocTypes({ canManageDocTypes: false })) as UrlTree;
+
+    expect(TestBed.inject(Router).serializeUrl(url)).toBe('/');
   });
 });

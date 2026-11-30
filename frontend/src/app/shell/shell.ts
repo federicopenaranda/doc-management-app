@@ -14,6 +14,7 @@ import { Toolbar } from './toolbar';
     <dms-side-menu
       [open]="menuOpen()"
       [canUpload]="auth.currentUser()?.canUpload ?? false"
+      [canManageDocTypes]="auth.currentUser()?.canManageDocTypes ?? false"
       (closed)="closeMenu()"
     />
     <main><router-outlet /></main>

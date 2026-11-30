@@ -359,6 +359,28 @@ describe('UsersRepository.uploadFolderOf', () => {
   });
 });
 
+describe('UsersRepository.adminClientOf', () => {
+  it('asks for the active client of an active, not archived user with an active admin role', async () => {
+    const { repository, query } = setup([{ client_id: 'c1' }]);
+
+    expect(await repository.adminClientOf('u1')).toBe('c1');
+
+    const [sql, params] = query.mock.calls[0] as [string, string[]];
+    expect(params).toEqual(['u1']);
+    expect(sql).toContain('clients.disabled_at IS NULL');
+    expect(sql).toContain('users.is_active');
+    expect(sql).toContain('users.archived_at IS NULL');
+    expect(sql).toContain('user_roles.revoked_at IS NULL');
+    expect(sql).toContain("user_roles.role_key = 'admin'");
+  });
+
+  it('is null when no row qualifies', async () => {
+    const { repository } = setup([]);
+
+    expect(await repository.adminClientOf('u1')).toBeNull();
+  });
+});
+
 describe('UsersRepository.archive', () => {
   it('marks the user archived (when and by whom), switches it off, and keeps the row', async () => {
     const { repository, query } = setup([{ id: 'u1' }]);

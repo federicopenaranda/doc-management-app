@@ -40,6 +40,16 @@
         <span i18n>Upload</span>
       </a>
     }
+    @if (canManageDocTypes()) {
+      <a
+        routerLink="/document-types"
+        (click)="closed.emit()"
+        class="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-(--mat-sys-surface-container-high)"
+      >
+        <mat-icon fontIcon="category" />
+        <span i18n>Document Types</span>
+      </a>
+    }
     <a
       routerLink="/users"
       (click)="closed.emit()"

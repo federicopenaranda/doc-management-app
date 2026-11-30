@@ -14,6 +14,7 @@ const ana: CurrentUser = {
   lastName: 'García',
   language: 'en',
   canUpload: false,
+  canManageDocTypes: false,
 };
 
 async function setup(
