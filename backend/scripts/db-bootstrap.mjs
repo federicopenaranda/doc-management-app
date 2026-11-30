@@ -146,6 +146,9 @@ export function bootstrapStatements(iamUser) {
   archived_at timestamptz,
   archived_by uuid REFERENCES users(id)
 )`,
+    // Who created and who last changed each type. Nullable: types made before these columns have nobody recorded.
+    'ALTER TABLE client_doc_type ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id)',
+    'ALTER TABLE client_doc_type ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES users(id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_name_key ON client_doc_type (client_id, lower(name)) WHERE archived_at IS NULL',
     `GRANT SELECT, INSERT, UPDATE ON client_doc_type TO ${quoteIdent(iamUser)}`,
     `INSERT INTO prueba (mensaje) SELECT 'hola desde db:bootstrap' WHERE NOT EXISTS (SELECT 1 FROM prueba)`,

@@ -363,6 +363,18 @@ describe('bootstrapStatements', () => {
       expect(docTypes).toMatch(/archived_by uuid REFERENCES users\(id\)/);
     });
 
+    it('records who created and who last changed each type, safe to repeat on the existing table', () => {
+      expect(sql).toContain(
+        'ALTER TABLE client_doc_type ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id)',
+      );
+      expect(sql).toContain(
+        'ALTER TABLE client_doc_type ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES users(id)',
+      );
+      expect(
+        sql.findIndex((s) => s.includes('ADD COLUMN IF NOT EXISTS created_by')),
+      ).toBeGreaterThan(sql.indexOf(docTypes));
+    });
+
     it('keeps names unique per client whatever the case, among the types not archived', () => {
       expect(sql).toContain(
         'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_name_key ON client_doc_type (client_id, lower(name)) WHERE archived_at IS NULL',

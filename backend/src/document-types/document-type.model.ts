@@ -10,6 +10,10 @@ export interface DocumentType {
   enabled: boolean;
   createdAt: Date;
   updatedAt: Date;
+  /** First and last name (the email when both are empty) of who created it; null for types made before this was recorded. */
+  createdByName: string | null;
+  /** The same for who last changed it (created, edited, enabled or disabled). */
+  updatedByName: string | null;
 }
 
 export type DocumentTypeInput = Pick<DocumentType, 'name' | 'documentType'>;

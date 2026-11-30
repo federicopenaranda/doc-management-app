@@ -165,6 +165,8 @@
     "document-types.edit-aria": "Editar {$name}",
     "document-types.disable-aria": "Deshabilitar {$name}",
     "document-types.enable-aria": "Habilitar {$name}",
-    "document-types.archive-aria": "Archivar {$name}"
+    "document-types.archive-aria": "Archivar {$name}",
+    "7448808151142843482": "Creado por",
+    "1421993319874515601": "Actualizado por"
   }
 }

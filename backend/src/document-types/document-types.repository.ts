@@ -14,9 +14,21 @@ interface DocumentTypeRow {
   enabled: boolean;
   created_at: Date;
   updated_at: Date;
+  created_by_name: string | null;
+  updated_by_name: string | null;
 }
 
-const COLUMNS = 'id, name, document_type, enabled, created_at, updated_at';
+const personName = (alias: string) =>
+  `coalesce(nullif(trim(${alias}.first_name || ' ' || ${alias}.last_name), ''), ${alias}.email)`;
+
+/** The columns of a type plus the names of who created and last changed it, read from `source` aliased as t. */
+const selectFrom = (source: string) =>
+  `SELECT t.id, t.name, t.document_type, t.enabled, t.created_at, t.updated_at, ${personName('c')} AS created_by_name, ${personName('u')} AS updated_by_name FROM ${source} t LEFT JOIN users c ON c.id = t.created_by LEFT JOIN users u ON u.id = t.updated_by`;
+
+/** A write that returns the changed row with the names: RETURNING cannot join, so the row goes through a CTE. */
+const writeThen = (write: string) =>
+  `WITH w AS (${write} RETURNING *) ${selectFrom('w')}`;
+
 // Every change is limited to one client ($1) and to types not archived.
 const OWN = 'WHERE id = $2 AND client_id = $1 AND archived_at IS NULL';
 
@@ -27,6 +39,8 @@ const toDocumentType = (row: DocumentTypeRow): DocumentType => ({
   enabled: row.enabled,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  createdByName: row.created_by_name,
+  updatedByName: row.updated_by_name,
 });
 
 /** 23505 on the name index: another type of the client already has this name. */
@@ -50,7 +64,7 @@ export class DocumentTypesRepository {
   /** shortcut: no paging, every type of the client at once; add it when a client has hundreds. */
   async list(clientId: string): Promise<DocumentType[]> {
     const { rows } = await this.pool.query<DocumentTypeRow>(
-      `SELECT ${COLUMNS} FROM client_doc_type WHERE client_id = $1 AND archived_at IS NULL ORDER BY lower(name), id`,
+      `${selectFrom('client_doc_type')} WHERE t.client_id = $1 AND t.archived_at IS NULL ORDER BY lower(t.name), t.id`,
       [clientId],
     );
     return rows.map(toDocumentType);
@@ -59,10 +73,13 @@ export class DocumentTypesRepository {
   create(
     clientId: string,
     input: DocumentTypeInput,
+    by: string,
   ): Promise<DocumentTypeSaveResult> {
     return this.save(
-      `INSERT INTO client_doc_type (client_id, name, document_type) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
-      [clientId, input.name, input.documentType],
+      writeThen(
+        'INSERT INTO client_doc_type (client_id, name, document_type, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)',
+      ),
+      [clientId, input.name, input.documentType, by],
     );
   }
 
@@ -70,10 +87,13 @@ export class DocumentTypesRepository {
     clientId: string,
     id: string,
     input: DocumentTypeInput,
+    by: string,
   ): Promise<DocumentTypeSaveResult> {
     return this.save(
-      `UPDATE client_doc_type SET name = $3, document_type = $4, updated_at = now() ${OWN} RETURNING ${COLUMNS}`,
-      [clientId, id, input.name, input.documentType],
+      writeThen(
+        `UPDATE client_doc_type SET name = $3, document_type = $4, updated_at = now(), updated_by = $5 ${OWN}`,
+      ),
+      [clientId, id, input.name, input.documentType, by],
     );
   }
 
@@ -81,10 +101,13 @@ export class DocumentTypesRepository {
     clientId: string,
     id: string,
     enabled: boolean,
+    by: string,
   ): Promise<DocumentType | null> {
     const { rows } = await this.pool.query<DocumentTypeRow>(
-      `UPDATE client_doc_type SET enabled = $3, updated_at = now() ${OWN} RETURNING ${COLUMNS}`,
-      [clientId, id, enabled],
+      writeThen(
+        `UPDATE client_doc_type SET enabled = $3, updated_at = now(), updated_by = $4 ${OWN}`,
+      ),
+      [clientId, id, enabled, by],
     );
     return rows[0] ? toDocumentType(rows[0]) : null;
   }

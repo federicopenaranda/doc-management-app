@@ -61,6 +61,8 @@
     "4627700315969819066": "Could not load the document types",
     "2722188676274332787": "No document types yet",
     "4816216590591222133": "Enabled",
+    "7448808151142843482": "Created by",
+    "1421993319874515601": "Updated by",
     "document-types.edit-aria": "Edit {$name}",
     "document-types.disable-aria": "Disable {$name}",
     "document-types.enable-aria": "Enable {$name}",

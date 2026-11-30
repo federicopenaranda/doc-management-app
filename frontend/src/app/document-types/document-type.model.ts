@@ -9,6 +9,10 @@ export interface DocumentType {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Name of who created it; null for types made before this was recorded. */
+  createdByName: string | null;
+  /** Name of who last changed it. */
+  updatedByName: string | null;
 }
 
 /** What the form sends. */

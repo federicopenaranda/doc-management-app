@@ -8,6 +8,8 @@ const row = {
   enabled: true,
   created_at: new Date('2026-11-30T12:00:00Z'),
   updated_at: new Date('2026-11-30T12:00:00Z'),
+  created_by_name: 'Ana García',
+  updated_by_name: 'Luis Pérez',
 };
 const documentType = {
   id: 't1',
@@ -16,6 +18,8 @@ const documentType = {
   enabled: true,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  createdByName: 'Ana García',
+  updatedByName: 'Luis Pérez',
 };
 const input = { name: 'Invoice', documentType: 'record' as const };
 
@@ -37,22 +41,48 @@ describe('DocumentTypesRepository', () => {
     expect(await repository.list('c1')).toEqual([documentType]);
 
     const [sql, params] = call(query);
-    expect(sql).toContain('WHERE client_id = $1 AND archived_at IS NULL');
-    expect(sql).toContain('ORDER BY lower(name), id');
+    expect(sql).toContain('WHERE t.client_id = $1 AND t.archived_at IS NULL');
+    expect(sql).toContain('ORDER BY lower(t.name), t.id');
     expect(params).toEqual(['c1']);
+  });
+
+  it('names who created and who last changed a type (first and last name, the email when both are empty)', async () => {
+    const { repository, query } = setup();
+
+    await repository.list('c1');
+
+    const [sql] = call(query);
+    expect(sql).toContain('LEFT JOIN users c ON c.id = t.created_by');
+    expect(sql).toContain('LEFT JOIN users u ON u.id = t.updated_by');
+    expect(sql).toContain(
+      "coalesce(nullif(trim(c.first_name || ' ' || c.last_name), ''), c.email) AS created_by_name",
+    );
+  });
+
+  it('maps a type nobody is recorded for (made before the columns existed) to null names', async () => {
+    const { repository } = setup([
+      { ...row, created_by_name: null, updated_by_name: null },
+    ]);
+
+    expect(await repository.list('c1')).toEqual([
+      { ...documentType, createdByName: null, updatedByName: null },
+    ]);
   });
 
   it('create() inserts for the client and returns the new type', async () => {
     const { repository, query } = setup();
 
-    expect(await repository.create('c1', input)).toEqual({
+    expect(await repository.create('c1', input, 'u1')).toEqual({
       status: 'ok',
       documentType,
     });
 
     const [sql, params] = call(query);
-    expect(sql).toContain('INSERT INTO client_doc_type');
-    expect(params).toEqual(['c1', 'Invoice', 'record']);
+    expect(sql).toContain(
+      'INSERT INTO client_doc_type (client_id, name, document_type, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)',
+    );
+    expect(sql).toContain('LEFT JOIN users c ON c.id = t.created_by');
+    expect(params).toEqual(['c1', 'Invoice', 'record', 'u1']);
   });
 
   it('create() reports a name taken in the same client', async () => {
@@ -62,35 +92,37 @@ describe('DocumentTypesRepository', () => {
       constraint: 'client_doc_type_name_key',
     });
 
-    expect(await repository.create('c1', input)).toEqual({ status: 'taken' });
+    expect(await repository.create('c1', input, 'u1')).toEqual({
+      status: 'taken',
+    });
   });
 
   it('create() rethrows any other database error', async () => {
     const { repository, query } = setup();
     query.mockRejectedValue(new Error('boom'));
 
-    await expect(repository.create('c1', input)).rejects.toThrow('boom');
+    await expect(repository.create('c1', input, 'u1')).rejects.toThrow('boom');
   });
 
   it('update() only touches a type of the same client that is not archived (a case-only rename is a plain update)', async () => {
     const { repository, query } = setup();
 
     expect(
-      await repository.update('c1', 't1', { ...input, name: 'INVOICE' }),
+      await repository.update('c1', 't1', { ...input, name: 'INVOICE' }, 'u2'),
     ).toEqual({ status: 'ok', documentType });
 
     const [sql, params] = call(query);
-    expect(sql).toContain('updated_at = now()');
+    expect(sql).toContain('updated_at = now(), updated_by = $5');
     expect(sql).toContain(
       'WHERE id = $2 AND client_id = $1 AND archived_at IS NULL',
     );
-    expect(params).toEqual(['c1', 't1', 'INVOICE', 'record']);
+    expect(params).toEqual(['c1', 't1', 'INVOICE', 'record', 'u2']);
   });
 
   it('update() is not-found for another client or an archived type', async () => {
     const { repository } = setup([]);
 
-    expect(await repository.update('c1', 't9', input)).toEqual({
+    expect(await repository.update('c1', 't9', input, 'u2')).toEqual({
       status: 'not-found',
     });
   });
@@ -98,18 +130,22 @@ describe('DocumentTypesRepository', () => {
   it('setEnabled() switches the flag inside the client, null when missing', async () => {
     const { repository, query } = setup();
 
-    expect(await repository.setEnabled('c1', 't1', false)).toEqual(
+    expect(await repository.setEnabled('c1', 't1', false, 'u2')).toEqual(
       documentType,
     );
     const [sql, params] = call(query);
-    expect(sql).toContain('SET enabled = $3, updated_at = now()');
+    expect(sql).toContain(
+      'SET enabled = $3, updated_at = now(), updated_by = $4',
+    );
     expect(sql).toContain(
       'WHERE id = $2 AND client_id = $1 AND archived_at IS NULL',
     );
-    expect(params).toEqual(['c1', 't1', false]);
+    expect(params).toEqual(['c1', 't1', false, 'u2']);
 
     const missing = setup([]);
-    expect(await missing.repository.setEnabled('c1', 't9', true)).toBeNull();
+    expect(
+      await missing.repository.setEnabled('c1', 't9', true, 'u2'),
+    ).toBeNull();
   });
 
   it('archive() marks when and by whom, keeps the row, false when missing', async () => {
