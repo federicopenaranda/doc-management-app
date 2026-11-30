@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, uploadGuard } from './auth/auth.guard';
+import { authGuard, docTypesGuard, uploadGuard } from './auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -24,6 +24,32 @@ export const routes: Routes = [
         path: 'upload',
         canMatch: [uploadGuard],
         loadComponent: () => import('./uploads/upload-page').then((m) => m.UploadPage),
+      },
+      {
+        path: 'document-types',
+        canMatch: [docTypesGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./document-types/document-types-page').then((m) => m.DocumentTypesPage),
+          },
+          {
+            path: 'new',
+            loadComponent: () =>
+              import('./document-types/document-type-form-page').then(
+                (m) => m.DocumentTypeFormPage,
+              ),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () =>
+              import('./document-types/document-type-form-page').then(
+                (m) => m.DocumentTypeFormPage,
+              ),
+          },
+        ],
       },
       {
         path: 'clients',

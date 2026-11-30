@@ -11,6 +11,8 @@ export class SideMenu {
   readonly open = input.required<boolean>();
   /** Only users who may upload see the Upload entry. */
   readonly canUpload = input(false);
+  /** Only admins of an active client see the Document Types entry. */
+  readonly canManageDocTypes = input(false);
   readonly closed = output<void>();
 
   private readonly first = viewChild<ElementRef<HTMLElement>>('first');

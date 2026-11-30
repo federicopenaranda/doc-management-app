@@ -2,10 +2,10 @@ import { provideRouter } from '@angular/router';
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { SideMenu } from './side-menu';
 
-async function setup(open: boolean, canUpload = false) {
+async function setup(open: boolean, canUpload = false, canManageDocTypes = false) {
   const closed = vi.fn();
   await render(SideMenu, {
-    inputs: { open, canUpload },
+    inputs: { open, canUpload, canManageDocTypes },
     on: { closed },
     // A catch-all route, so clicking a link has somewhere to go.
     providers: [provideRouter([{ path: '**', children: [] }])],
@@ -56,6 +56,20 @@ describe('SideMenu', () => {
     await setup(true, false);
 
     expect(screen.queryByRole('link', { name: 'Upload' })).toBeNull();
+  });
+
+  it('has a Document Types entry linking to /document-types only for a client admin', async () => {
+    await setup(true, false, true);
+
+    expect(screen.getByRole('link', { name: 'Document Types' }).getAttribute('href')).toBe(
+      '/document-types',
+    );
+  });
+
+  it('has no Document Types entry for anyone else', async () => {
+    await setup(true);
+
+    expect(screen.queryByRole('link', { name: 'Document Types' })).toBeNull();
   });
 
   it('has a Clients entry linking to /clients', async () => {

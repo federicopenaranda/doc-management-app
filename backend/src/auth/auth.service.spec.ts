@@ -62,6 +62,9 @@ async function setup(
   const uploadFolderOf = vi.fn((): Promise<string | null> =>
     Promise.resolve(null),
   );
+  const adminClientOf = vi.fn((): Promise<string | null> =>
+    Promise.resolve(null),
+  );
   const jwt = new JwtService({ secret: SECRET });
   const refreshTokens = {
     insert: vi.fn().mockResolvedValue(undefined),
@@ -76,6 +79,7 @@ async function setup(
     getLanguage,
     setLanguage,
     uploadFolderOf,
+    adminClientOf,
   };
   const service = new AuthService(
     users as unknown as UsersRepository,
@@ -312,7 +316,18 @@ describe('AuthService.profile', () => {
       lastName: 'García',
       language: 'es',
       canUpload: false,
+      canManageDocTypes: false,
     });
+  });
+
+  it('says the user can manage document types when they are an admin of an active client', async () => {
+    const { service, user, users } = await setup();
+    users.adminClientOf.mockResolvedValueOnce('c1');
+
+    await expect(service.profile(user.id)).resolves.toMatchObject({
+      canManageDocTypes: true,
+    });
+    expect(users.adminClientOf).toHaveBeenCalledWith(user.id);
   });
 
   it('says the user can upload when the upload rule gives a client folder', async () => {

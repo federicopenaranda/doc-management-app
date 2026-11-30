@@ -256,6 +256,7 @@ describe('Toolbar current user', () => {
     lastName: 'García',
     language: 'en',
     canUpload: false,
+    canManageDocTypes: false,
   };
 
   beforeEach(() => loadCurrentUser.mockClear());

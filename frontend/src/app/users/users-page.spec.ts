@@ -424,6 +424,7 @@ describe('UsersPage your own row', () => {
     lastName: 'García',
     language: 'en',
     canUpload: false,
+    canManageDocTypes: false,
   };
 
   it('cannot be disabled or archived by yourself, while the others can', async () => {

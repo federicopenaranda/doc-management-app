@@ -340,6 +340,45 @@ describe('bootstrapStatements', () => {
     });
   });
 
+  describe('client_doc_type', () => {
+    const docTypes = sql.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS client_doc_type'),
+    );
+
+    it('creates the table with its client, name, kind, enabled flag, times and archive columns', () => {
+      expect(docTypes).toMatch(
+        /id uuid PRIMARY KEY DEFAULT gen_random_uuid\(\)/,
+      );
+      expect(docTypes).toMatch(
+        /client_id uuid NOT NULL REFERENCES clients\(id\)/,
+      );
+      expect(docTypes).toMatch(/name text NOT NULL/);
+      expect(docTypes).toMatch(
+        /document_type text NOT NULL CHECK \(document_type IN \('record_set', 'record'\)\)/,
+      );
+      expect(docTypes).toMatch(/enabled boolean NOT NULL DEFAULT true/);
+      expect(docTypes).toMatch(
+        /updated_at timestamptz NOT NULL DEFAULT now\(\)/,
+      );
+      expect(docTypes).toMatch(/archived_by uuid REFERENCES users\(id\)/);
+    });
+
+    it('keeps names unique per client whatever the case, among the types not archived', () => {
+      expect(sql).toContain(
+        'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_name_key ON client_doc_type (client_id, lower(name)) WHERE archived_at IS NULL',
+      );
+    });
+
+    it('lets the backend identity read, add and update them, never delete', () => {
+      expect(sql).toContain(
+        `GRANT SELECT, INSERT, UPDATE ON client_doc_type TO "${iamUser}"`,
+      );
+      expect(
+        sql.some((s) => /DELETE/.test(s) && s.includes('client_doc_type')),
+      ).toBe(false);
+    });
+  });
+
   it('refuses a user name with a quote or a semicolon', () => {
     expect(() => bootstrapStatements('x";DROP TABLE prueba;--')).toThrow(
       'DB user',

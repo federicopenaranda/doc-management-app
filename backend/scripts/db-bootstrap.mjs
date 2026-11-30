@@ -133,6 +133,21 @@ export function bootstrapStatements(iamUser) {
     'CREATE UNIQUE INDEX IF NOT EXISTS documents_storage_path_key ON documents (storage_path)',
     'CREATE INDEX IF NOT EXISTS documents_client_id_idx ON documents (client_id, created_at DESC)',
     `GRANT SELECT, INSERT, UPDATE ON documents TO ${quoteIdent(iamUser)}`,
+    // Document types each client's admin keeps (forms are designed per type later). Archived, never deleted; an archived
+    // type's name can be used again.
+    `CREATE TABLE IF NOT EXISTS client_doc_type (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES clients(id),
+  name text NOT NULL,
+  document_type text NOT NULL CHECK (document_type IN ('record_set', 'record')),
+  enabled boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  archived_at timestamptz,
+  archived_by uuid REFERENCES users(id)
+)`,
+    'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_name_key ON client_doc_type (client_id, lower(name)) WHERE archived_at IS NULL',
+    `GRANT SELECT, INSERT, UPDATE ON client_doc_type TO ${quoteIdent(iamUser)}`,
     `INSERT INTO prueba (mensaje) SELECT 'hola desde db:bootstrap' WHERE NOT EXISTS (SELECT 1 FROM prueba)`,
   ];
 }

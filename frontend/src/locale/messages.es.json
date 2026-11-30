@@ -145,6 +145,26 @@
     "3973262774104803937": "Subidas por semana",
     "7716647914065424726": "Documentos por tipo",
     "1604823060459595401": "Subidas",
-    "414887388288176527": "Imágenes"
+    "414887388288176527": "Imágenes",
+    "2870392894714207839": " Desaparecerá de esta lista. Su historial se conserva.\n",
+    "36335016091244220": "Editar tipo de documento",
+    "4492956946671768468": "Agregar tipo de documento",
+    "5634193482027023060": "Cargando tipo de documento…",
+    "300879371751435853": "Tipo de documento no encontrado",
+    "616258283830949748": "No se pudo cargar el tipo de documento",
+    "8650499415827640724": "Tipo",
+    "5539344781999544633": "Ya existe un tipo de documento con este nombre",
+    "6384162762300272742": "No se pudo guardar el tipo de documento, inténtalo de nuevo más tarde",
+    "2395014589745906904": "Crear tipo de documento",
+    "4369111787961525769": "Tipos de documento",
+    "6336272596493857559": "No se pudo actualizar el tipo de documento",
+    "8206254500097751675": "Cargando tipos de documento…",
+    "4627700315969819066": "No se pudieron cargar los tipos de documento",
+    "2722188676274332787": "Aún no hay tipos de documento",
+    "4816216590591222133": "Habilitado",
+    "document-types.edit-aria": "Editar {$name}",
+    "document-types.disable-aria": "Deshabilitar {$name}",
+    "document-types.enable-aria": "Habilitar {$name}",
+    "document-types.archive-aria": "Archivar {$name}"
   }
 }
