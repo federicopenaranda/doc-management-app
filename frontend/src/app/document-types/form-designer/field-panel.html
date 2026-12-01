@@ -51,7 +51,11 @@
             (click)="add(info)"
             class="mb-1 flex w-full cursor-grab items-center gap-2 rounded border border-(--mat-sys-outline-variant) bg-(--mat-sys-surface) px-2 py-1 text-left text-sm hover:bg-(--mat-sys-surface-container-high)"
           >
-            <mat-icon class="!size-5 !text-xl" aria-hidden="true" [fontIcon]="info.icon" />
+            <mat-icon
+              class="!size-5 shrink-0 !text-xl !leading-5"
+              aria-hidden="true"
+              [fontIcon]="info.icon"
+            />
             {{ info.label }}
           </button>
         }
