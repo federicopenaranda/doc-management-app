@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
-import type { DocumentSummary, NewDocument } from './document.model.js';
+import type {
+  DocumentSummary,
+  NewDocument,
+  NewEntry,
+} from './document.model.js';
+
+/** The client already holds a document with the same file (unique client + sha256). */
+export class DuplicateFileError extends Error {}
 
 @Injectable()
 export class DocumentsRepository {
@@ -30,6 +37,54 @@ export class DocumentsRepository {
       ],
     );
     return rows.length > 0;
+  }
+
+  /** Saves a filled-in document; the size stays empty until the worker sees its file land. */
+  async create(entry: NewEntry): Promise<void> {
+    try {
+      await this.pool.query(
+        'INSERT INTO documents (id, client_id, client_doc_type_id, client_doc_type_form_id, "values", created_by, updated_by, storage_path, original_name, sha256) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9)',
+        [
+          entry.id,
+          entry.clientId,
+          entry.typeId,
+          entry.formId,
+          JSON.stringify(entry.values),
+          entry.createdBy,
+          entry.storagePath,
+          entry.originalName,
+          entry.sha256,
+        ],
+      );
+    } catch (error) {
+      const { code, constraint } = error as {
+        code?: string;
+        constraint?: string;
+      };
+      if (code === '23505' && constraint === 'documents_client_sha256_key') {
+        throw new DuplicateFileError('The client already has this file');
+      }
+      throw error;
+    }
+  }
+
+  /** The document of the client that already holds this file, if any. */
+  async bySha256(
+    clientId: string,
+    sha256: string,
+  ): Promise<{ id: string; typeName: string | null; createdAt: Date } | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      type_name: string | null;
+      created_at: Date;
+    }>(
+      'SELECT d.id, t.name AS type_name, d.created_at FROM documents d LEFT JOIN client_doc_type t ON t.id = d.client_doc_type_id WHERE d.client_id = $1 AND d.sha256 = $2',
+      [clientId, sha256],
+    );
+    const row = rows[0];
+    return row
+      ? { id: row.id, typeName: row.type_name, createdAt: row.created_at }
+      : null;
   }
 
   /** The documents of one client, newest first. */

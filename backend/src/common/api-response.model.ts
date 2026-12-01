@@ -11,6 +11,8 @@ export interface ApiErrorItem {
   message: string;
   /** The input the error is about, when there is one (for example "email" or "files.0.name"). */
   field?: string;
+  /** Values the screen shows with the message (for example which document already holds a file). */
+  details?: Record<string, string>;
 }
 
 export interface ApiSuccess<T> {

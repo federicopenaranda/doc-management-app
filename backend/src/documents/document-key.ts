@@ -30,6 +30,20 @@ export function originalKey(storageFolder: string, fileName: string): string {
   return `originals/${storageFolder}/${docFolder(storageFolder, fileName)}/${fileName}`;
 }
 
+/** Folder of a document saved before its file arrives: `<file name slug>-<first 8 hex of the document id>`. */
+export function docFolderForId(fileName: string, documentId: string): string {
+  return `${slugOf(fileName)}-${documentId.replace(/-/g, '').slice(0, 8)}`;
+}
+
+/** Where a document's digital document lands: `originals/<client folder>/<docFolderForId>/<file name>`. */
+export function originalKeyForId(
+  storageFolder: string,
+  fileName: string,
+  documentId: string,
+): string {
+  return `originals/${storageFolder}/${docFolderForId(fileName, documentId)}/${fileName}`;
+}
+
 /**
  * Where the worker writes the result for an original: `processed/<client folder>/<doc folder>/document.md`.
  * Undefined for any object that is not `originals/<client>/<doc>/<file>`, so the worker ignores everything else.

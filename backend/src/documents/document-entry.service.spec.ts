@@ -1,0 +1,288 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import type { UsersRepository } from '../auth/users.repository.js';
+import type { Env } from '../config/env.validation.js';
+import type { DocumentTypesRepository } from '../document-types/document-types.repository.js';
+import type { FormsRepository } from '../document-types/forms/forms.repository.js';
+import type { FormDefinition } from '../document-types/forms/form.model.js';
+import type { UrlSigner } from '../uploads/upload.model.js';
+import { DocumentEntryService } from './document-entry.service.js';
+import {
+  DuplicateFileError,
+  type DocumentsRepository,
+} from './documents.repository.js';
+
+const definition: FormDefinition = {
+  schemaVersion: 1,
+  tabs: [
+    {
+      id: 't_1',
+      label: 'General',
+      fields: [
+        {
+          id: 'f_1',
+          key: 'number',
+          type: 'text',
+          label: 'Number',
+          helpText: null,
+          required: true,
+          default: null,
+          applyToCreated: false,
+          settings: { minLength: null, maxLength: 30 },
+        },
+        {
+          id: 'f_2',
+          key: 'note',
+          type: 'text',
+          label: 'Note',
+          helpText: null,
+          required: false,
+          default: null,
+          applyToCreated: false,
+          settings: { minLength: null, maxLength: 255 },
+        },
+      ],
+    },
+  ],
+  conditions: [],
+};
+const published = { id: 'form2', version: 2, definition };
+const NOW = new Date('2026-12-01T10:00:00Z');
+const SHA = 'c'.repeat(64);
+
+function setup() {
+  const users = {
+    documentsAccessOf: vi
+      .fn()
+      .mockResolvedValue({ clientId: 'c1', storageFolder: 'acme' }),
+  };
+  const types = {
+    forEntry: vi
+      .fn()
+      .mockResolvedValue({ id: 't1', name: 'Invoice', enabled: true }),
+  };
+  const forms = { latestPublished: vi.fn().mockResolvedValue(published) };
+  const documents = {
+    create: vi.fn().mockResolvedValue(undefined),
+    bySha256: vi.fn().mockResolvedValue(null),
+  };
+  const sign = vi.fn().mockResolvedValue('https://signed');
+  const service = new DocumentEntryService(
+    users as unknown as UsersRepository,
+    types as unknown as DocumentTypesRepository,
+    forms as unknown as FormsRepository,
+    documents as unknown as DocumentsRepository,
+    { sign } as unknown as UrlSigner,
+    { get: () => 'bucket-1' } as unknown as ConfigService<Env, true>,
+    () => NOW,
+  );
+  return { service, users, types, forms, documents, sign };
+}
+
+const body = (over: object = {}) => ({
+  typeId: 't1',
+  formId: 'form2',
+  values: { number: 'A-1', note: '' },
+  file: null,
+  ...over,
+});
+
+const errorsOf = async (promise: Promise<unknown>) => {
+  const error = (await promise.catch((e: unknown) => e)) as HttpException;
+  return (error.getResponse() as { errors: unknown[] }).errors;
+};
+
+describe('DocumentEntryService.newForm', () => {
+  it('returns the type and its latest published version', async () => {
+    const { service, types } = setup();
+
+    expect(await service.newForm('u1', 't1')).toEqual({
+      type: { id: 't1', name: 'Invoice' },
+      form: { id: 'form2', version: 2, definition },
+    });
+    expect(types.forEntry).toHaveBeenCalledWith('c1', 't1');
+  });
+
+  it('refuses a viewer (403)', async () => {
+    const { service, users } = setup();
+    users.documentsAccessOf.mockResolvedValue(null);
+
+    await expect(service.newForm('u1', 't1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it.each([
+    ['not in the client or archived', null, published],
+    ['disabled', { id: 't1', name: 'Invoice', enabled: false }, published],
+    [
+      'without a published form',
+      { id: 't1', name: 'Invoice', enabled: true },
+      null,
+    ],
+  ])('answers 404 for a type %s', async (_, type, form) => {
+    const { service, types, forms } = setup();
+    types.forEntry.mockResolvedValue(type);
+    forms.latestPublished.mockResolvedValue(form);
+
+    await expect(service.newForm('u1', 't1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.create('u1', body())).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});
+
+describe('DocumentEntryService.create', () => {
+  it('saves a document without a file: cleaned values, no path, no upload', async () => {
+    const { service, documents } = setup();
+
+    const result = await service.create('u1', body());
+
+    expect(result.upload).toBeNull();
+    expect(result.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(documents.create).toHaveBeenCalledWith({
+      id: result.id,
+      clientId: 'c1',
+      typeId: 't1',
+      formId: 'form2',
+      values: { number: 'A-1' },
+      createdBy: 'u1',
+      storagePath: null,
+      originalName: null,
+      sha256: null,
+    });
+  });
+
+  it('with a file, stores its path and hash and signs one PUT into the document folder for 15 minutes', async () => {
+    const { service, documents, sign } = setup();
+
+    const result = await service.create(
+      'u1',
+      body({
+        file: {
+          name: 'Factura.pdf',
+          contentType: 'application/pdf',
+          sha256: SHA,
+        },
+      }),
+    );
+
+    const path = `originals/acme/factura-${result.id.replace(/-/g, '').slice(0, 8)}/Factura.pdf`;
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storagePath: path,
+        originalName: 'Factura.pdf',
+        sha256: SHA,
+      }),
+    );
+    expect(sign).toHaveBeenCalledWith(
+      'bucket-1',
+      path,
+      'application/pdf',
+      new Date(NOW.getTime() + 15 * 60 * 1000),
+      { 'x-goog-meta-uploaded-by': 'u1' },
+    );
+    expect(result.upload).toEqual({
+      url: 'https://signed',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'x-goog-if-generation-match': '0',
+        'x-goog-meta-uploaded-by': 'u1',
+      },
+    });
+  });
+
+  it('answers 409 form-changed when a newer version was published', async () => {
+    const { service, documents } = setup();
+
+    const promise = service.create('u1', body({ formId: 'form1' }));
+
+    await expect(promise).rejects.toBeInstanceOf(ConflictException);
+    expect(
+      await errorsOf(service.create('u1', body({ formId: 'form1' }))),
+    ).toEqual([expect.objectContaining({ errorCode: 'form-changed' })]);
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 with one error per value problem, keyed by field', async () => {
+    const { service, documents } = setup();
+    const call = () =>
+      service.create('u1', body({ values: { number: '', old: 1 } }));
+
+    await expect(call()).rejects.toBeInstanceOf(BadRequestException);
+    expect(await errorsOf(call())).toEqual([
+      expect.objectContaining({ errorCode: 'required', field: 'number' }),
+      expect.objectContaining({ errorCode: 'unknown-key', field: 'old' }),
+    ]);
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 duplicate-file with the document already holding the file, saving and signing nothing', async () => {
+    const { service, documents, sign } = setup();
+    documents.bySha256.mockResolvedValue({
+      id: 'd9',
+      typeName: 'Invoice',
+      createdAt: new Date('2026-11-20T09:00:00Z'),
+    });
+    const call = () =>
+      service.create(
+        'u1',
+        body({
+          file: { name: 'a.pdf', contentType: 'application/pdf', sha256: SHA },
+        }),
+      );
+
+    await expect(call()).rejects.toBeInstanceOf(ConflictException);
+    expect(await errorsOf(call())).toEqual([
+      expect.objectContaining({
+        errorCode: 'duplicate-file',
+        field: 'file',
+        details: {
+          documentId: 'd9',
+          typeName: 'Invoice',
+          createdAt: '2026-11-20T09:00:00.000Z',
+        },
+      }),
+    ]);
+    expect(documents.bySha256).toHaveBeenCalledWith('c1', SHA);
+    expect(documents.create).not.toHaveBeenCalled();
+    expect(sign).not.toHaveBeenCalled();
+  });
+
+  it('answers the same 409 when another save of the same file wins the race', async () => {
+    const { service, documents, sign } = setup();
+    documents.create.mockRejectedValue(new DuplicateFileError('dup'));
+    documents.bySha256
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'd9', typeName: null, createdAt: NOW });
+
+    const errors = await errorsOf(
+      service.create(
+        'u1',
+        body({
+          file: { name: 'a.pdf', contentType: 'application/pdf', sha256: SHA },
+        }),
+      ),
+    );
+
+    expect(errors).toEqual([
+      expect.objectContaining({
+        errorCode: 'duplicate-file',
+        details: {
+          documentId: 'd9',
+          typeName: '',
+          createdAt: NOW.toISOString(),
+        },
+      }),
+    ]);
+    expect(sign).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,164 @@
+import { randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { UsersRepository } from '../auth/users.repository.js';
+import type { Env } from '../config/env.validation.js';
+import { DocumentTypesRepository } from '../document-types/document-types.repository.js';
+import {
+  cleanValues,
+  valueProblems,
+} from '../document-types/forms/form-definition.js';
+import { FormsRepository } from '../document-types/forms/forms.repository.js';
+import type { UrlSigner } from '../uploads/upload.model.js';
+import { NOW } from '../uploads/uploads.service.js';
+import { URL_SIGNER } from '../uploads/url-signer.js';
+import type { EntryBody } from './document-entry.schema.js';
+import type { CreatedDocument, NewDocumentForm } from './document.model.js';
+import { originalKeyForId } from './document-key.js';
+import {
+  DocumentsRepository,
+  DuplicateFileError,
+} from './documents.repository.js';
+
+const VALID_FOR_MS = 15 * 60 * 1000;
+const NOT_FOUND = 'Document type not found';
+
+/** Adding a document from the latest published form of a type: editors and admins of the type's client. */
+@Injectable()
+export class DocumentEntryService {
+  constructor(
+    private readonly users: UsersRepository,
+    private readonly types: DocumentTypesRepository,
+    private readonly forms: FormsRepository,
+    private readonly documents: DocumentsRepository,
+    @Inject(URL_SIGNER) private readonly signer: UrlSigner,
+    private readonly config: ConfigService<Env, true>,
+    @Inject(NOW) private readonly now: () => Date,
+  ) {}
+
+  async newForm(userId: string, typeId: string): Promise<NewDocumentForm> {
+    const { type, form } = await this.target(userId, typeId);
+    return {
+      type: { id: type.id, name: type.name },
+      // A published form always has a version.
+      form: {
+        id: form.id,
+        version: form.version!,
+        definition: form.definition,
+      },
+    };
+  }
+
+  async create(userId: string, body: EntryBody): Promise<CreatedDocument> {
+    const { access, form } = await this.target(userId, body.typeId);
+    if (form.id !== body.formId) {
+      throw new ConflictException({
+        errors: [
+          {
+            errorCode: 'form-changed',
+            message: 'A newer version of this form was published; reload it',
+          },
+        ],
+      });
+    }
+    const problems = valueProblems(form.definition, body.values);
+    if (problems.length > 0) {
+      throw new BadRequestException({
+        errors: problems.map((p) => ({
+          errorCode: p.code,
+          message: `The value of ${p.fieldKey} is ${p.code}`,
+          field: p.fieldKey,
+        })),
+      });
+    }
+    const { file } = body;
+    if (file) await this.refuseDuplicate(access.clientId, file.sha256);
+
+    const id = randomUUID();
+    const storagePath = file
+      ? originalKeyForId(access.storageFolder, file.name, id)
+      : null;
+    try {
+      await this.documents.create({
+        id,
+        clientId: access.clientId,
+        typeId: body.typeId,
+        formId: form.id,
+        values: cleanValues(form.definition, body.values),
+        createdBy: userId,
+        storagePath,
+        originalName: file?.name ?? null,
+        sha256: file?.sha256 ?? null,
+      });
+    } catch (error) {
+      // Someone saved the same file between the check and the insert.
+      if (error instanceof DuplicateFileError && file) {
+        await this.refuseDuplicate(access.clientId, file.sha256);
+      }
+      throw error;
+    }
+    if (!file || !storagePath) return { id, upload: null };
+
+    // Object metadata of the upload: the worker reads who uploaded the file from here (it cannot be changed, it is signed).
+    const uploadedBy = { 'x-goog-meta-uploaded-by': userId };
+    const url = await this.signer.sign(
+      this.config.get('GCS_BUCKET', { infer: true }),
+      storagePath,
+      file.contentType,
+      new Date(this.now().getTime() + VALID_FOR_MS),
+      uploadedBy,
+    );
+    return {
+      id,
+      upload: {
+        url,
+        headers: {
+          'Content-Type': file.contentType,
+          'x-goog-if-generation-match': '0',
+          ...uploadedBy,
+        },
+      },
+    };
+  }
+
+  /** 409 naming the document that already holds this file, when there is one. */
+  private async refuseDuplicate(
+    clientId: string,
+    sha256: string,
+  ): Promise<void> {
+    const existing = await this.documents.bySha256(clientId, sha256);
+    if (!existing) return;
+    throw new ConflictException({
+      errors: [
+        {
+          errorCode: 'duplicate-file',
+          message: 'This file is already in another document',
+          field: 'file',
+          details: {
+            documentId: existing.id,
+            typeName: existing.typeName ?? '',
+            createdAt: existing.createdAt.toISOString(),
+          },
+        },
+      ],
+    });
+  }
+
+  /** The user's client, the type (enabled, of that client) and its latest published form; 403 or 404 otherwise. */
+  private async target(userId: string, typeId: string) {
+    const access = await this.users.documentsAccessOf(userId);
+    if (!access) throw new ForbiddenException();
+    const type = await this.types.forEntry(access.clientId, typeId);
+    if (!type?.enabled) throw new NotFoundException(NOT_FOUND);
+    const form = await this.forms.latestPublished(typeId);
+    if (!form) throw new NotFoundException(NOT_FOUND);
+    return { access, type, form };
+  }
+}

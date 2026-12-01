@@ -189,3 +189,26 @@ describe('DocumentTypesRepository', () => {
     expect(await setup([]).repository.exists('c1', 't9')).toBe(false);
   });
 });
+
+describe('DocumentTypesRepository.forEntry', () => {
+  it('returns name and enabled of a type of the client that is not archived', async () => {
+    const { repository, query } = setup([
+      { id: 't1', name: 'Invoice', enabled: false },
+    ]);
+
+    expect(await repository.forEntry('c1', 't1')).toEqual({
+      id: 't1',
+      name: 'Invoice',
+      enabled: false,
+    });
+    const [sql, params] = call(query);
+    expect(sql).toContain('client_id = $1 AND archived_at IS NULL');
+    expect(params).toEqual(['c1', 't1']);
+  });
+
+  it('is null for a type that is not there', async () => {
+    const { repository } = setup([]);
+
+    expect(await repository.forEntry('c1', 't1')).toBeNull();
+  });
+});

@@ -112,6 +112,22 @@ export class DocumentTypesRepository {
     return rows[0] ? toDocumentType(rows[0]) : null;
   }
 
+  /** Name and enabled flag of a type of the client that is not archived, for adding documents; null otherwise. */
+  async forEntry(
+    clientId: string,
+    id: string,
+  ): Promise<{ id: string; name: string; enabled: boolean } | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      name: string;
+      enabled: boolean;
+    }>(
+      'SELECT id, name, enabled FROM client_doc_type WHERE id = $2 AND client_id = $1 AND archived_at IS NULL',
+      [clientId, id],
+    );
+    return rows[0] ?? null;
+  }
+
   /** True for a type of the client that is not archived. */
   async exists(clientId: string, id: string): Promise<boolean> {
     const { rows } = await this.pool.query<{ id: string }>(

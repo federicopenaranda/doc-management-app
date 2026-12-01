@@ -4,7 +4,10 @@ import { GoogleAuth } from 'google-auth-library';
 import type { Env } from '../config/env.validation.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { DocumentTypesModule } from '../document-types/document-types.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
+import { DocumentEntryController } from './document-entry.controller.js';
+import { DocumentEntryService } from './document-entry.service.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsListController } from './documents-list.controller.js';
 import { DocumentsListService } from './documents-list.service.js';
@@ -15,12 +18,17 @@ import { PubsubOidcGuard } from './pubsub-oidc.guard.js';
 import { TikaClient } from './tika.client.js';
 
 @Module({
-  imports: [AuthModule, DatabaseModule, UploadsModule],
-  controllers: [DocumentsController, DocumentsListController],
+  imports: [AuthModule, DatabaseModule, DocumentTypesModule, UploadsModule],
+  controllers: [
+    DocumentEntryController,
+    DocumentsController,
+    DocumentsListController,
+  ],
   providers: [
     DocumentsService,
     DocumentsRepository,
     DocumentsListService,
+    DocumentEntryService,
     PubsubOidcGuard,
     { provide: OBJECT_STORE, useFactory: () => gcsObjectStore() },
     {

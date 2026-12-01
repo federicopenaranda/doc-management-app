@@ -81,6 +81,28 @@ describe('HttpExceptionFilter', () => {
     ]);
   });
 
+  it('keeps the details of a structured error (values the screen shows with it)', () => {
+    const { body } = run(
+      new ConflictException({
+        errors: [
+          {
+            errorCode: 'duplicate-file',
+            message: 'Already there',
+            details: { documentId: 'd1', typeName: 'Invoice' },
+          },
+        ],
+      }),
+    );
+
+    expect(body.errors).toEqual([
+      {
+        errorCode: 'duplicate-file',
+        message: 'Already there',
+        details: { documentId: 'd1', typeName: 'Invoice' },
+      },
+    ]);
+  });
+
   it('puts a field given next to the message on every error', () => {
     const { body } = run(
       new ConflictException({
