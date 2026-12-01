@@ -68,10 +68,12 @@ async function createApp() {
       return Promise.resolve({ rows: [{ language }] });
     }
     if (
-      sql.startsWith('SELECT clients.storage_folder FROM users') ||
+      sql.startsWith(
+        'SELECT clients.id AS client_id, clients.storage_folder FROM users',
+      ) ||
       sql.startsWith('SELECT users.client_id FROM users')
     ) {
-      return Promise.resolve({ rows: [] }); // no client: no upload, no document types
+      return Promise.resolve({ rows: [] }); // no client: no documents to add, no document types
     }
     if (sql.startsWith('UPDATE users SET language')) {
       language = params[1];
@@ -339,7 +341,7 @@ describe('auth (e2e)', () => {
         firstName: 'Ana',
         lastName: 'García',
         language: 'en',
-        canUpload: false,
+        canAddDocuments: false,
         canManageDocTypes: false,
       });
       await app.close();
