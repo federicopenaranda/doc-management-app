@@ -2,9 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import type {
   DocumentSummary,
-  NewDocument,
+  LandedFile,
+  LandedResult,
   NewEntry,
 } from './document.model.js';
+
+/** 23505 on the unique client + sha256 index. */
+const isShaClash = (error: unknown) => {
+  const { code, constraint } = error as { code?: string; constraint?: string };
+  return code === '23505' && constraint === 'documents_client_sha256_key';
+};
 
 /** The client already holds a document with the same file (unique client + sha256). */
 export class DuplicateFileError extends Error {}
@@ -22,21 +29,30 @@ export class DocumentsRepository {
   }
 
   /**
-   * Adds the document to the client that owns the folder in its path. The same path again (a redelivered message) only
-   * refreshes the size and the update time. False when no client has that folder, so nothing was recorded.
+   * The worker saw the file of a saved document land: records its real size, uploader and sha256. The same path again (a
+   * redelivered message) repeats the same update. `previousSha256` is what the browser sent, to compare.
    */
-  async record(document: NewDocument): Promise<boolean> {
-    const { rows } = await this.pool.query<{ id: string }>(
-      'INSERT INTO documents (client_id, storage_path, original_name, size_bytes, uploaded_by) SELECT id, $2, $3, $4, $5 FROM clients WHERE storage_folder = $1 ON CONFLICT (storage_path) DO UPDATE SET size_bytes = EXCLUDED.size_bytes, updated_at = now() RETURNING id',
-      [
-        document.clientFolder,
-        document.storagePath,
-        document.originalName,
-        document.sizeBytes,
-        document.uploadedBy,
-      ],
-    );
-    return rows.length > 0;
+  async landed(input: LandedFile): Promise<LandedResult> {
+    const update = (setSha: boolean) =>
+      this.pool.query<{ previous_sha256: string | null }>(
+        `UPDATE documents d SET size_bytes = $2, uploaded_by = $3, ${setSha ? 'sha256 = $4, ' : ''}updated_at = now() FROM (SELECT id, sha256 AS previous_sha256 FROM documents WHERE storage_path = $1) old WHERE d.id = old.id RETURNING old.previous_sha256`,
+        setSha
+          ? [input.storagePath, input.sizeBytes, input.uploadedBy, input.sha256]
+          : [input.storagePath, input.sizeBytes, input.uploadedBy],
+      );
+    let result: LandedResult['result'] = 'updated';
+    let rows: { previous_sha256: string | null }[];
+    try {
+      ({ rows } = await update(true));
+    } catch (error) {
+      if (!isShaClash(error)) throw error;
+      result = 'sha-clash';
+      ({ rows } = await update(false));
+    }
+    const row = rows[0];
+    return row
+      ? { result, previousSha256: row.previous_sha256 }
+      : { result: 'unknown', previousSha256: null };
   }
 
   /** Saves a filled-in document; the size stays empty until the worker sees its file land. */

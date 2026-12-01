@@ -4,12 +4,11 @@ import {
   DuplicateFileError,
 } from './documents.repository.js';
 
-const entry = {
-  clientFolder: 'acme-20261103-3f9a1c2b',
+const landedInput = {
   storagePath: 'originals/acme-20261103-3f9a1c2b/report-9c1e47ab/Report.pdf',
-  originalName: 'Report.pdf',
   sizeBytes: 1234,
   uploadedBy: '6f1e0f0e-5d3c-4b7a-9d52-0a1f3c2b7e11',
+  sha256: 'd'.repeat(64),
 };
 
 function setup(rows: unknown[] = [{ id: 'd1' }]) {
@@ -22,39 +21,52 @@ function setup(rows: unknown[] = [{ id: 'd1' }]) {
   };
 }
 
-describe('DocumentsRepository.record', () => {
-  it('adds the document of the client that owns the folder, with bound parameters', async () => {
-    const { repository, query } = setup();
+describe('DocumentsRepository.landed', () => {
+  it('updates the document saved with that path (size, uploader, sha256) and returns the sha256 it had', async () => {
+    const { repository, query } = setup([{ previous_sha256: 'a'.repeat(64) }]);
 
-    expect(await repository.record(entry)).toBe(true);
-
+    expect(await repository.landed(landedInput)).toEqual({
+      result: 'updated',
+      previousSha256: 'a'.repeat(64),
+    });
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toMatch(/^INSERT INTO documents/);
-    expect(sql).toContain('FROM clients WHERE storage_folder = $1');
+    expect(sql).toMatch(/^UPDATE documents/);
+    expect(sql).toContain('storage_path = $1');
+    expect(sql).toContain('sha256 = $4');
+    expect(sql).not.toMatch(/INSERT/);
     expect(params).toEqual([
-      entry.clientFolder,
-      entry.storagePath,
-      entry.originalName,
-      entry.sizeBytes,
-      entry.uploadedBy,
+      landedInput.storagePath,
+      1234,
+      landedInput.uploadedBy,
+      'd'.repeat(64),
     ]);
   });
 
-  it('updates the size and the update time when the same path arrives again (a redelivered message)', async () => {
-    const { repository, query } = setup();
-
-    await repository.record(entry);
-
-    const [sql] = query.mock.calls[0] as [string];
-    expect(sql).toContain('ON CONFLICT (storage_path) DO UPDATE');
-    expect(sql).toContain('updated_at = now()');
-    expect(sql).not.toContain('created_at =');
-  });
-
-  it('is false when no client has that folder, so nothing was recorded', async () => {
+  it('is unknown when no document has that path', async () => {
     const { repository } = setup([]);
 
-    expect(await repository.record(entry)).toBe(false);
+    expect(await repository.landed(landedInput)).toEqual({
+      result: 'unknown',
+      previousSha256: null,
+    });
+  });
+
+  it('keeps the stored sha256 when the real one belongs to another document of the client', async () => {
+    const { repository, query } = setup([{ previous_sha256: 'a'.repeat(64) }]);
+    query.mockRejectedValueOnce(
+      Object.assign(new Error('dup'), {
+        code: '23505',
+        constraint: 'documents_client_sha256_key',
+      }),
+    );
+
+    expect(await repository.landed(landedInput)).toEqual({
+      result: 'sha-clash',
+      previousSha256: 'a'.repeat(64),
+    });
+    const [sql, params] = query.mock.calls[1] as [string, unknown[]];
+    expect(sql).not.toContain('sha256 = $4');
+    expect(params).toHaveLength(3);
   });
 });
 

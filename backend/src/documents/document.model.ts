@@ -44,13 +44,18 @@ export interface NewEntry {
   sha256: string | null;
 }
 
-/** A document to add to the list of its client. */
-export interface NewDocument {
-  clientFolder: string;
+/** What the worker learns when the file of a document lands in the bucket. */
+export interface LandedFile {
   storagePath: string;
-  originalName: string;
   sizeBytes: number;
   uploadedBy: string;
+  sha256: string;
+}
+
+export interface LandedResult {
+  /** unknown: no document has that path. sha-clash: another document of the client has that sha256 (kept as it was). */
+  result: 'updated' | 'unknown' | 'sha-clash';
+  previousSha256: string | null;
 }
 
 export interface ObjectStore {
