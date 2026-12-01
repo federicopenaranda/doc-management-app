@@ -5,7 +5,7 @@ import {
   type FormControl,
   type FormGroup,
 } from '@angular/forms';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatError, MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
@@ -25,7 +25,6 @@ import type { FormDefinition, FormField, FormOption } from './form.model';
 @Component({
   selector: 'dms-form-preview',
   imports: [
-    MatButton,
     MatCheckbox,
     MatError,
     MatFormField,
