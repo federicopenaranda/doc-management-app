@@ -20,29 +20,59 @@
         <p role="status" i18n>No documents yet</p>
       } @else {
         <table mat-table [dataSource]="documents()" class="w-full">
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef i18n>Type</th>
+            <td mat-cell *matCellDef="let document">{{ document.typeName ?? '—' }}</td>
+          </ng-container>
+
           <ng-container matColumnDef="name">
-            <th mat-header-cell *matHeaderCellDef i18n>Name</th>
-            <td mat-cell *matCellDef="let document" class="break-all">{{ document.name }}</td>
+            <th mat-header-cell *matHeaderCellDef i18n>File</th>
+            <td mat-cell *matCellDef="let document" class="break-all">
+              @if (document.name === null) {
+                <span class="text-(--mat-sys-on-surface-variant)" i18n>No digital document</span>
+              } @else {
+                {{ document.name }}
+                @if (document.sizeBytes === null) {
+                  <span class="text-(--mat-sys-error)" i18n>(file not received)</span>
+                }
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="size">
             <th mat-header-cell *matHeaderCellDef i18n>Size</th>
-            <td mat-cell *matCellDef="let document">{{ formatSize(document.sizeBytes) }}</td>
+            <td mat-cell *matCellDef="let document">
+              {{ document.sizeBytes === null ? '' : formatSize(document.sizeBytes) }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="createdBy">
+            <th mat-header-cell *matHeaderCellDef i18n>Created by</th>
+            <td mat-cell *matCellDef="let document">{{ document.createdByName ?? '—' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="date">
+            <th mat-header-cell *matHeaderCellDef i18n>Date</th>
+            <td mat-cell *matCellDef="let document">
+              {{ document.createdAt | date: 'mediumDate' }}
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef i18n>Actions</th>
             <td mat-cell *matCellDef="let document">
-              <button
-                matButton
-                type="button"
-                [disabled]="busy()"
-                [attr.aria-label]="viewLabel(document)"
-                (click)="view(document)"
-              >
-                <mat-icon aria-hidden="true" fontIcon="open_in_new" />
-                <ng-container i18n>View</ng-container>
-              </button>
+              @if (document.sizeBytes !== null) {
+                <button
+                  matButton
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="viewLabel(document)"
+                  (click)="view(document)"
+                >
+                  <mat-icon aria-hidden="true" fontIcon="open_in_new" />
+                  <ng-container i18n>View</ng-container>
+                </button>
+              }
             </td>
           </ng-container>
 

@@ -1,11 +1,16 @@
 import type { FormDefinition } from '../document-types/form-designer/form.model';
 
-/** One uploaded document of the client of the logged-in user, as the list shows it. */
+/** One document of the client of the logged-in user, as the list shows it. */
 export interface DocumentItem {
   id: string;
-  /** The name the file had when it was uploaded. */
-  name: string;
-  sizeBytes: number;
+  /** Null for files uploaded before documents had types. */
+  typeName: string | null;
+  /** The file name; null when the document has no digital document. */
+  name: string | null;
+  /** Null while the file has not arrived (or when there is no file). */
+  sizeBytes: number | null;
+  /** Who added it (the uploader for older documents). */
+  createdByName: string | null;
   createdAt: string;
 }
 

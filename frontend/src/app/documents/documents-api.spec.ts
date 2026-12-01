@@ -8,7 +8,9 @@ import type { DocumentItem } from './document.model';
 const API = 'http://localhost:3000';
 const report: DocumentItem = {
   id: 'd1',
+  typeName: 'Invoice',
   name: 'Report.pdf',
+  createdByName: 'Ana García',
   sizeBytes: 1234,
   createdAt: '2026-11-20T12:00:00.000Z',
 };

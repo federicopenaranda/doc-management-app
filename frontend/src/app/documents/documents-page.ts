@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -9,13 +10,13 @@ import type { DocumentItem } from './document.model';
 
 @Component({
   selector: 'dms-documents-page',
-  imports: [MatButton, MatIcon, MatTableModule],
+  imports: [DatePipe, MatButton, MatIcon, MatTableModule],
   templateUrl: './documents-page.html',
 })
 export class DocumentsPage {
   private readonly api = inject(DocumentsApi);
 
-  protected readonly columns = ['name', 'size', 'actions'];
+  protected readonly columns = ['type', 'name', 'size', 'createdBy', 'date', 'actions'];
   protected readonly formatSize = formatSize;
   protected readonly state = signal<LoadState>('loading');
   protected readonly documents = signal<DocumentItem[]>([]);

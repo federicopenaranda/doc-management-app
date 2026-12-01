@@ -5,8 +5,10 @@ import { DocumentsPage } from './documents-page';
 
 const report: DocumentItem = {
   id: 'd1',
+  typeName: 'Invoice',
   name: 'Report Q3.pdf',
   sizeBytes: 2048,
+  createdByName: 'Ana García',
   createdAt: '2026-11-20T12:00:00.000Z',
 };
 const photo: DocumentItem = { ...report, id: 'd2', name: 'Photo.png', sizeBytes: 3 * 1024 * 1024 };
@@ -24,16 +26,33 @@ async function setup(
 describe('DocumentsPage', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows a Documents heading and a Material table with Name, Size and Actions columns', async () => {
+  it('says when a document has no digital document, or its file never arrived, and offers no View for them', async () => {
+    await setup(async () => [
+      { ...report, id: 'd3', name: null, sizeBytes: null },
+      { ...report, id: 'd4', name: 'Lost.pdf', sizeBytes: null },
+      { ...report, id: 'd5', typeName: null, createdByName: null },
+    ]);
+
+    const table = await screen.findByRole('table');
+    const [, none, lost, old] = within(table).getAllByRole('row');
+    expect(within(none!).getByText('No digital document')).toBeTruthy();
+    expect(within(none!).queryByRole('button', { name: /view/i })).toBeNull();
+    expect(within(lost!).getByText(/file not received/i)).toBeTruthy();
+    expect(within(lost!).queryByRole('button', { name: /view/i })).toBeNull();
+    expect(within(old!).getAllByRole('cell')[0]!.textContent?.trim()).toBe('—');
+    expect(within(old!).getAllByRole('cell')[3]!.textContent?.trim()).toBe('—');
+  });
+
+  it('shows a Documents heading and a Material table with Type, File, Size, Created by, Date and Actions columns', async () => {
     await setup(async () => [report]);
 
     expect(screen.getByRole('heading', { name: /^documents$/i })).toBeTruthy();
     await screen.findByRole('table');
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
-    expect(headers).toEqual(['Name', 'Size', 'Actions']);
+    expect(headers).toEqual(['Type', 'File', 'Size', 'Created by', 'Date', 'Actions']);
   });
 
-  it('shows one row per document with its original name and a readable size', async () => {
+  it('shows one row per document with its type, file name, a readable size, creator and date', async () => {
     await setup(async () => [report, photo]);
 
     const table = await screen.findByRole('table');
@@ -43,8 +62,14 @@ describe('DocumentsPage', () => {
       within(row)
         .getAllByRole('cell')
         .map((c) => c.textContent?.trim());
-    expect(cells(first!).slice(0, 2)).toEqual(['Report Q3.pdf', '2.0 KB']);
-    expect(cells(second!).slice(0, 2)).toEqual(['Photo.png', '3.0 MB']);
+    expect(cells(first!).slice(0, 5)).toEqual([
+      'Invoice',
+      'Report Q3.pdf',
+      '2.0 KB',
+      'Ana García',
+      'Nov 20, 2026',
+    ]);
+    expect(cells(second!).slice(1, 3)).toEqual(['Photo.png', '3.0 MB']);
   });
 
   it('has a View action per row, named after the document, as the only action', async () => {
