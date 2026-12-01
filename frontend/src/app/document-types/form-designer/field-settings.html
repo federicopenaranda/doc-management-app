@@ -1,0 +1,129 @@
+@if (field(); as field) {
+  <section
+    i18n-aria-label
+    aria-label="Field settings"
+    class="flex w-80 shrink-0 flex-col gap-1 overflow-y-auto border-l border-(--mat-sys-outline-variant) bg-(--mat-sys-surface) p-3"
+  >
+    <h3 class="text-base font-medium">{{ typeLabel() }}</h3>
+
+    @if (field.type === 'heading') {
+      <mat-form-field>
+        <mat-label i18n>Text</mat-label>
+        <input
+          matInput
+          [value]="field.settings['text'] ?? ''"
+          (input)="setHeading(field, $any($event.target).value)"
+        />
+      </mat-form-field>
+    } @else {
+      <mat-form-field>
+        <mat-label i18n>Label</mat-label>
+        <input
+          matInput
+          [value]="field.label"
+          (input)="update(field, { label: $any($event.target).value })"
+        />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label i18n>Key</mat-label>
+        <input matInput readonly [value]="field.key" />
+        <mat-hint i18n>Made from the label; never changes once published</mat-hint>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label i18n>Help text</mat-label>
+        <textarea
+          matInput
+          rows="2"
+          [value]="field.helpText ?? ''"
+          (input)="setHelp(field, $any($event.target).value)"
+        ></textarea>
+      </mat-form-field>
+      <mat-slide-toggle
+        class="mb-2"
+        [checked]="field.required"
+        (change)="update(field, { required: $event.checked })"
+        i18n
+      >
+        Required
+      </mat-slide-toggle>
+
+      @switch (field.type) {
+        @case ('integer') {
+          <dms-number-settings [field]="field" />
+        }
+        @case ('decimal') {
+          <dms-number-settings [field]="field" />
+        }
+        @case ('money') {
+          <dms-number-settings [field]="field" />
+        }
+        @case ('text') {
+          <dms-text-settings [field]="field" />
+        }
+        @case ('textarea') {
+          <dms-text-settings [field]="field" />
+        }
+        @case ('select') {
+          <dms-options-settings [field]="field" />
+        }
+        @case ('radio') {
+          <dms-options-settings [field]="field" />
+        }
+        @case ('multiselect') {
+          <dms-options-settings [field]="field" />
+        }
+        @case ('checkboxes') {
+          <dms-options-settings [field]="field" />
+        }
+        @case ('file') {
+          <dms-file-settings [field]="field" />
+        }
+        @case ('date') {
+          <dms-date-settings [field]="field" />
+        }
+        @case ('time') {
+          <dms-date-settings [field]="field" />
+        }
+        @case ('datetime') {
+          <dms-date-settings [field]="field" />
+        }
+        @case ('daterange') {
+          <dms-date-settings [field]="field" />
+        }
+      }
+
+      @if (field.type !== 'file') {
+        <dms-default-value-input [field]="field" />
+      }
+
+      @if (canApplyToCreated()) {
+        <mat-checkbox
+          [checked]="field.applyToCreated"
+          (change)="update(field, { applyToCreated: $event.checked })"
+          i18n
+        >
+          Apply to created records
+        </mat-checkbox>
+      }
+    }
+
+    @if (problems().length) {
+      <ul role="alert" class="my-2 list-disc pl-5 text-sm text-red-800">
+        @for (text of problems(); track text) {
+          <li>{{ text }}</li>
+        }
+      </ul>
+    }
+
+    @if (isPublished()) {
+      <p class="mt-2 text-xs text-(--mat-sys-on-surface-variant)" i18n>
+        Published field: documents filled in before keep this field even if you remove it.
+      </p>
+    }
+    <div class="mt-2">
+      <button matButton type="button" class="text-red-800" (click)="remove(field)" i18n>
+        Remove field
+      </button>
+    </div>
+  </section>
+}

@@ -1,0 +1,44 @@
+@if (field().type === 'money') {
+  <mat-form-field>
+    <mat-label i18n>Currency (ISO code, e.g. BOB, USD)</mat-label>
+    <input
+      matInput
+      maxlength="3"
+      [value]="setting('currency') ?? ''"
+      (input)="setCurrency($event)"
+    />
+  </mat-form-field>
+}
+<div class="flex gap-2">
+  <mat-form-field class="flex-1">
+    <mat-label i18n>Minimum</mat-label>
+    <input
+      matInput
+      type="number"
+      [value]="setting('min') ?? ''"
+      (input)="set({ min: numberOrNull(value($event)) })"
+    />
+  </mat-form-field>
+  <mat-form-field class="flex-1">
+    <mat-label i18n>Maximum</mat-label>
+    <input
+      matInput
+      type="number"
+      [value]="setting('max') ?? ''"
+      (input)="set({ max: numberOrNull(value($event)) })"
+    />
+  </mat-form-field>
+</div>
+@if (field().type === 'decimal') {
+  <mat-form-field>
+    <mat-label i18n>Decimals</mat-label>
+    <input
+      matInput
+      type="number"
+      min="0"
+      max="6"
+      [value]="setting('decimals')"
+      (input)="set({ decimals: decimals($event) })"
+    />
+  </mat-form-field>
+}

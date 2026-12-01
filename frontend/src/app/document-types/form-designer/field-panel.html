@@ -1,0 +1,61 @@
+<aside
+  i18n-aria-label
+  aria-label="Fields"
+  role="region"
+  class="flex flex-col border-l border-(--mat-sys-outline-variant) bg-(--mat-sys-surface-container-low)"
+  [class.w-56]="!collapsed()"
+>
+  <div class="flex items-center justify-between px-2 py-1">
+    @if (!collapsed()) {
+      <h3 class="text-sm font-medium" i18n>Fields</h3>
+      <button
+        matIconButton
+        type="button"
+        i18n-aria-label
+        aria-label="Hide fields"
+        (click)="collapsed.set(true)"
+      >
+        <mat-icon fontIcon="keyboard_double_arrow_right" />
+      </button>
+    } @else {
+      <button
+        matIconButton
+        type="button"
+        i18n-aria-label
+        aria-label="Show fields"
+        (click)="collapsed.set(false)"
+      >
+        <mat-icon fontIcon="keyboard_double_arrow_left" />
+      </button>
+    }
+  </div>
+
+  @if (!collapsed()) {
+    <div
+      id="field-panel"
+      cdkDropList
+      cdkDropListSortingDisabled
+      [cdkDropListEnterPredicate]="noDrop"
+      class="flex-1 overflow-y-auto px-2 pb-2"
+    >
+      @for (group of groups; track group.group) {
+        <p class="mt-2 mb-1 text-xs text-(--mat-sys-on-surface-variant) uppercase">
+          {{ group.label }}
+        </p>
+        @for (info of group.types; track info.type) {
+          <button
+            type="button"
+            cdkDrag
+            [cdkDragData]="info.type"
+            [attr.aria-label]="addLabel(info)"
+            (click)="add(info)"
+            class="mb-1 flex w-full cursor-grab items-center gap-2 rounded border border-(--mat-sys-outline-variant) bg-(--mat-sys-surface) px-2 py-1 text-left text-sm hover:bg-(--mat-sys-surface-container-high)"
+          >
+            <mat-icon class="!size-5 !text-xl" aria-hidden="true" [fontIcon]="info.icon" />
+            {{ info.label }}
+          </button>
+        }
+      }
+    </div>
+  }
+</aside>

@@ -1,0 +1,154 @@
+<section
+  i18n-aria-label
+  aria-label="Preview"
+  class="flex min-w-0 flex-1 flex-col overflow-y-auto bg-(--mat-sys-surface-container-lowest) p-4"
+>
+  <div role="tablist" class="mb-4 flex flex-wrap gap-1 border-b border-(--mat-sys-outline-variant)">
+    @for (t of tabs(); track t.id) {
+      <button
+        type="button"
+        role="tab"
+        class="px-3 py-1 text-sm"
+        [class.font-medium]="t.id === tab().id"
+        [class.border-b-2]="t.id === tab().id"
+        [attr.aria-selected]="t.id === tab().id"
+        (click)="show(t.id)"
+      >
+        {{ t.label }}
+      </button>
+    }
+  </div>
+
+  <div class="flex max-w-xl flex-col gap-1">
+    @for (field of tab().fields; track field.id) {
+      <div class="flex items-start gap-1">
+        <div class="flex-1">
+          @switch (field.type) {
+            @case ('heading') {
+              <h3 class="mt-2 mb-1 text-base font-medium">{{ field.settings['text'] }}</h3>
+            }
+            @case ('boolean') {
+              <mat-slide-toggle disabled [checked]="field.default === true">
+                {{ field.label }}
+                @if (field.required) {
+                  <span aria-hidden="true"> *</span>
+                }
+              </mat-slide-toggle>
+            }
+            @case ('select') {
+              <mat-form-field class="w-full">
+                <mat-label>{{ field.label }}</mat-label>
+                <mat-select disabled [required]="field.required" [value]="field.default">
+                  @for (o of options(field); track o.value) {
+                    <mat-option [value]="o.value">{{ o.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+            @case ('multiselect') {
+              <mat-form-field class="w-full">
+                <mat-label>{{ field.label }}</mat-label>
+                <mat-select
+                  disabled
+                  multiple
+                  [required]="field.required"
+                  [value]="field.default ?? []"
+                >
+                  @for (o of options(field); track o.value) {
+                    <mat-option [value]="o.value">{{ o.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+            @case ('radio') {
+              <fieldset class="mb-3">
+                <legend class="text-sm">
+                  {{ field.label }}
+                  @if (field.required) {
+                    <span aria-hidden="true"> *</span>
+                  }
+                </legend>
+                <mat-radio-group disabled [value]="field.default" class="flex flex-col">
+                  @for (o of options(field); track o.value) {
+                    <mat-radio-button [value]="o.value">{{ o.label }}</mat-radio-button>
+                  }
+                </mat-radio-group>
+              </fieldset>
+            }
+            @case ('checkboxes') {
+              <fieldset class="mb-3">
+                <legend class="text-sm">
+                  {{ field.label }}
+                  @if (field.required) {
+                    <span aria-hidden="true"> *</span>
+                  }
+                </legend>
+                @for (o of options(field); track o.value) {
+                  <mat-checkbox disabled class="block">{{ o.label }}</mat-checkbox>
+                }
+              </fieldset>
+            }
+            @case ('textarea') {
+              <mat-form-field class="w-full">
+                <mat-label>{{ field.label }}</mat-label>
+                <textarea matInput disabled rows="3" [required]="field.required"></textarea>
+              </mat-form-field>
+            }
+            @case ('daterange') {
+              <fieldset class="mb-1">
+                <legend class="text-sm">
+                  {{ field.label }}
+                  @if (field.required) {
+                    <span aria-hidden="true"> *</span>
+                  }
+                </legend>
+                <div class="flex gap-2">
+                  <mat-form-field class="flex-1">
+                    <mat-label i18n>From</mat-label>
+                    <input matInput type="date" disabled />
+                  </mat-form-field>
+                  <mat-form-field class="flex-1">
+                    <mat-label i18n>To</mat-label>
+                    <input matInput type="date" disabled />
+                  </mat-form-field>
+                </div>
+              </fieldset>
+            }
+            @case ('file') {
+              <p class="mb-1 text-sm">
+                {{ field.label }}
+                @if (field.required) {
+                  <span aria-hidden="true"> *</span>
+                }
+              </p>
+              <button matButton="outlined" type="button" disabled class="mb-3">
+                <mat-icon aria-hidden="true" fontIcon="attach_file" />
+                <ng-container i18n>Attach files</ng-container>
+              </button>
+            }
+            @default {
+              <mat-form-field class="w-full">
+                <mat-label>{{ field.label }}</mat-label>
+                <input matInput disabled [type]="inputType(field)" [required]="field.required" />
+                @if (field.type === 'money' && field.settings['currency']) {
+                  <span matTextSuffix>{{ field.settings['currency'] }}</span>
+                }
+              </mat-form-field>
+            }
+          }
+        </div>
+        @if (field.helpText) {
+          <button
+            matIconButton
+            type="button"
+            class="mt-2"
+            [matTooltip]="field.helpText"
+            [attr.aria-label]="helpLabel(field)"
+          >
+            <mat-icon fontIcon="info" />
+          </button>
+        }
+      </div>
+    }
+  </div>
+</section>

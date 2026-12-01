@@ -1,0 +1,38 @@
+@switch (store.state()) {
+  @case ('loading') {
+    <p role="status" class="p-8" i18n>Loading the form…</p>
+  }
+  @case ('not-found') {
+    <p role="alert" class="p-8 text-red-800" i18n>Document type not found</p>
+  }
+  @case ('error') {
+    <p role="alert" class="flex items-center gap-2 p-8 text-red-800">
+      <ng-container i18n>Could not load the form</ng-container>
+      <button matButton type="button" (click)="load()" i18n>Try again</button>
+    </p>
+  }
+  @default {
+    <div class="flex h-[calc(100vh-3rem)] flex-col">
+      <dms-form-top-bar
+        [typeName]="typeName()"
+        [(preview)]="preview"
+        (publish)="publish()"
+        (reload)="load()"
+      />
+      @if (notice(); as text) {
+        <p role="status" class="bg-(--mat-sys-secondary-container) px-4 py-1 text-sm">{{ text }}</p>
+      }
+      <div class="flex min-h-0 flex-1" cdkDropListGroup>
+        @if (preview()) {
+          <dms-form-preview class="flex min-w-0 flex-1" />
+        } @else {
+          <dms-form-canvas class="flex min-w-0 flex-1" />
+        }
+        @if (!preview() && store.selectedField()) {
+          <dms-field-settings class="flex" />
+        }
+        <dms-field-panel class="flex" />
+      </div>
+    </div>
+  }
+}

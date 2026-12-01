@@ -1,0 +1,92 @@
+@switch (kind()) {
+  @case ('boolean') {
+    <mat-form-field>
+      <mat-label i18n>Default value</mat-label>
+      <mat-select [value]="field().default" (selectionChange)="set($event.value)">
+        <mat-option [value]="null" i18n>No default</mat-option>
+        <mat-option [value]="true" i18n>Yes</mat-option>
+        <mat-option [value]="false" i18n>No</mat-option>
+      </mat-select>
+    </mat-form-field>
+  }
+  @case ('number') {
+    <mat-form-field>
+      <mat-label i18n>Default value</mat-label>
+      <input matInput type="number" [value]="field().default ?? ''" (input)="setNumber($event)" />
+    </mat-form-field>
+  }
+  @case ('text') {
+    <mat-form-field>
+      <mat-label i18n>Default value</mat-label>
+      <input matInput [value]="field().default ?? ''" (input)="setText($event)" />
+    </mat-form-field>
+  }
+  @case ('textarea') {
+    <mat-form-field>
+      <mat-label i18n>Default value</mat-label>
+      <textarea
+        matInput
+        rows="2"
+        [value]="field().default ?? ''"
+        (input)="setText($event)"
+      ></textarea>
+    </mat-form-field>
+  }
+  @case ('date') {
+    <mat-form-field>
+      <mat-label i18n>Default value</mat-label>
+      <input matInput [type]="dateInputType()" [value]="shownDate()" (change)="setDate($event)" />
+    </mat-form-field>
+  }
+  @case ('daterange') {
+    <div class="flex gap-2">
+      <mat-form-field class="flex-1">
+        <mat-label i18n>Default from</mat-label>
+        <input matInput type="date" [value]="range().from" (change)="setRange('from', $event)" />
+      </mat-form-field>
+      <mat-form-field class="flex-1">
+        <mat-label i18n>Default to</mat-label>
+        <input matInput type="date" [value]="range().to" (change)="setRange('to', $event)" />
+      </mat-form-field>
+    </div>
+  }
+  @case ('select') {
+    <ng-container *ngTemplateOutlet="single" />
+  }
+  @case ('radio') {
+    <ng-container *ngTemplateOutlet="single" />
+  }
+  @case ('multiselect') {
+    <ng-container *ngTemplateOutlet="multiple" />
+  }
+  @case ('checkboxes') {
+    <ng-container *ngTemplateOutlet="multiple" />
+  }
+}
+
+<ng-template #single>
+  <mat-form-field>
+    <mat-label i18n>Default value</mat-label>
+    <mat-select [value]="field().default" (selectionChange)="setChoice($event.value)">
+      <mat-option [value]="null" i18n>No default</mat-option>
+      @for (o of options(); track o.value) {
+        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</ng-template>
+
+<ng-template #multiple>
+  <mat-form-field>
+    <mat-label i18n>Default values</mat-label>
+    <mat-select
+      multiple
+      [value]="field().default ?? []"
+      (selectionChange)="setChoice($event.value)"
+    >
+      @for (o of options(); track o.value) {
+        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</ng-template>

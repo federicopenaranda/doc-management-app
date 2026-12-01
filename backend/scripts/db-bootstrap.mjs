@@ -151,6 +151,25 @@ export function bootstrapStatements(iamUser) {
     'ALTER TABLE client_doc_type ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES users(id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_name_key ON client_doc_type (client_id, lower(name)) WHERE archived_at IS NULL',
     `GRANT SELECT, INSERT, UPDATE ON client_doc_type TO ${quoteIdent(iamUser)}`,
+    // The form of each document type: one row per version, the whole design in `definition`. The draft has no version; publishing
+    // turns it into the next version, which is never changed again. Never deleted.
+    `CREATE TABLE IF NOT EXISTS client_doc_type_form (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_doc_type_id uuid NOT NULL REFERENCES client_doc_type(id),
+  version int,
+  status text NOT NULL CHECK (status IN ('draft', 'published')),
+  definition jsonb NOT NULL,
+  created_by uuid REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  published_by uuid REFERENCES users(id),
+  published_at timestamptz,
+  CHECK ((status = 'draft') = (version IS NULL))
+)`,
+    "CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_draft_key ON client_doc_type_form (client_doc_type_id) WHERE status = 'draft'",
+    'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_version_key ON client_doc_type_form (client_doc_type_id, version) WHERE version IS NOT NULL',
+    `GRANT SELECT, INSERT, UPDATE ON client_doc_type_form TO ${quoteIdent(iamUser)}`,
     `INSERT INTO prueba (mensaje) SELECT 'hola desde db:bootstrap' WHERE NOT EXISTS (SELECT 1 FROM prueba)`,
   ];
 }

@@ -1,0 +1,16 @@
+<div class="flex gap-2">
+  <mat-form-field class="flex-1">
+    <mat-label i18n>Min length</mat-label>
+    <input
+      matInput
+      type="number"
+      min="0"
+      [value]="setting('minLength') ?? ''"
+      (input)="setMin($event)"
+    />
+  </mat-form-field>
+  <mat-form-field class="flex-1">
+    <mat-label i18n>Max length</mat-label>
+    <input matInput type="number" min="1" [value]="setting('maxLength')" (input)="setMax($event)" />
+  </mat-form-field>
+</div>

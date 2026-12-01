@@ -1,0 +1,15 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+<mat-dialog-content>
+  <p>{{ data.message }}</p>
+  @if (data.details?.length) {
+    <ul class="mt-2 list-disc pl-6">
+      @for (line of data.details; track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton [mat-dialog-close]="false" cdkFocusInitial i18n>Cancel</button>
+  <button matButton="filled" [mat-dialog-close]="true">{{ data.confirm }}</button>
+</mat-dialog-actions>
