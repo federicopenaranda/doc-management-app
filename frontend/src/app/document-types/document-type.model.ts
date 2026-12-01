@@ -13,6 +13,8 @@ export interface DocumentType {
   createdByName: string | null;
   /** Name of who last changed it. */
   updatedByName: string | null;
+  /** Whether a version of its form was published, so documents of this type can be added. */
+  hasPublishedForm: boolean;
 }
 
 /** What the form sends. */

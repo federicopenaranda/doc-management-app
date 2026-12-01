@@ -2,10 +2,10 @@ import { provideRouter } from '@angular/router';
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { SideMenu } from './side-menu';
 
-async function setup(open: boolean, canUpload = false, canManageDocTypes = false) {
+async function setup(open: boolean, canAddDocuments = false, canManageDocTypes = false) {
   const closed = vi.fn();
   await render(SideMenu, {
-    inputs: { open, canUpload, canManageDocTypes },
+    inputs: { open, canAddDocuments, canManageDocTypes },
     on: { closed },
     // A catch-all route, so clicking a link has somewhere to go.
     providers: [provideRouter([{ path: '**', children: [] }])],
@@ -46,16 +46,18 @@ describe('SideMenu', () => {
     expect(screen.getByRole('link', { name: 'Documents' }).getAttribute('href')).toBe('/documents');
   });
 
-  it('has an Upload entry linking to /upload only for a user who can upload', async () => {
-    await setup(true, true);
-
-    expect(screen.getByRole('link', { name: 'Upload' }).getAttribute('href')).toBe('/upload');
-  });
-
-  it('has no Upload entry for a user who cannot upload', async () => {
-    await setup(true, false);
+  it('has no Upload entry any more (documents are added from Document Types)', async () => {
+    await setup(true, true, true);
 
     expect(screen.queryByRole('link', { name: 'Upload' })).toBeNull();
+  });
+
+  it('has a Document Types entry for an editor, who adds documents from there', async () => {
+    await setup(true, true, false);
+
+    expect(screen.getByRole('link', { name: 'Document Types' }).getAttribute('href')).toBe(
+      '/document-types',
+    );
   });
 
   it('has a Document Types entry linking to /document-types only for a client admin', async () => {
@@ -116,7 +118,7 @@ describe('SideMenu icons', () => {
   it.each([
     ['Home', 'home'],
     ['Documents', 'description'],
-    ['Upload', 'upload_file'],
+    ['Document Types', 'category'],
     ['Users', 'group'],
     ['Clients', 'business'],
   ])('shows the %s entry with the %s icon', async (name, icon) => {

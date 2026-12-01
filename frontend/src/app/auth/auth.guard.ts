@@ -7,17 +7,24 @@ export const authGuard: CanMatchFn = () =>
   inject(AuthService).isAuthenticated() || inject(Router).createUrlTree(['/login']);
 
 /**
- * Keeps the upload page for users who may upload (the API says so with canUpload; it refuses everyone else anyway).
+ * Keeps the new-document page for users who may add documents (canAddDocuments; the API refuses everyone else anyway).
  * Opened directly, nobody is loaded yet, so the profile is asked for first.
  */
-export const uploadGuard: CanMatchFn = () => allowedBy('canUpload');
+export const addDocumentsGuard: CanMatchFn = () => allowedBy('canAddDocuments');
 
 /** Keeps the document types pages for admins of an active client (canManageDocTypes); the API refuses everyone else. */
 export const docTypesGuard: CanMatchFn = () => allowedBy('canManageDocTypes');
 
-async function allowedBy(flag: 'canUpload' | 'canManageDocTypes'): Promise<true | UrlTree> {
+/** The document types list: admins manage types there, editors add documents from it. */
+export const docTypesListGuard: CanMatchFn = () =>
+  allowedBy('canAddDocuments', 'canManageDocTypes');
+
+async function allowedBy(
+  ...flags: ('canAddDocuments' | 'canManageDocTypes')[]
+): Promise<true | UrlTree> {
   const auth = inject(AuthService);
   const router = inject(Router);
   if (!auth.currentUser()) await auth.loadCurrentUser();
-  return auth.currentUser()?.[flag] === true || router.createUrlTree(['/']);
+  const user = auth.currentUser();
+  return flags.some((flag) => user?.[flag] === true) || router.createUrlTree(['/']);
 }

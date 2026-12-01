@@ -15,6 +15,7 @@ const invoice: DocumentType = {
   updatedAt: '2026-11-30T12:00:00.000Z',
   createdByName: 'Ana García',
   updatedByName: 'Ana García',
+  hasPublishedForm: false,
 };
 
 async function setup(

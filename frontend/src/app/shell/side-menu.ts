@@ -9,9 +9,8 @@ import { RouterLink } from '@angular/router';
 })
 export class SideMenu {
   readonly open = input.required<boolean>();
-  /** Only users who may upload see the Upload entry. */
-  readonly canUpload = input(false);
-  /** Only admins of an active client see the Document Types entry. */
+  /** Editors and admins see the Document Types entry: admins manage types there, both add documents from it. */
+  readonly canAddDocuments = input(false);
   readonly canManageDocTypes = input(false);
   readonly closed = output<void>();
 

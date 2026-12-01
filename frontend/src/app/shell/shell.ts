@@ -13,7 +13,7 @@ import { Toolbar } from './toolbar';
     <dms-toolbar [menuOpen]="menuOpen()" (menuToggle)="menuOpen.update((open) => !open)" />
     <dms-side-menu
       [open]="menuOpen()"
-      [canUpload]="auth.currentUser()?.canUpload ?? false"
+      [canAddDocuments]="auth.currentUser()?.canAddDocuments ?? false"
       [canManageDocTypes]="auth.currentUser()?.canManageDocTypes ?? false"
       (closed)="closeMenu()"
     />

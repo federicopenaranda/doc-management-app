@@ -1,25 +1,33 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../auth/auth.service';
 import { ArchiveDocumentTypeDialog } from './archive-document-type-dialog';
 import { documentTypeLabel } from './document-type-label';
 import { DocumentTypesApi } from './document-types-api';
 import type { DocumentType } from './document-type.model';
 import type { LoadState } from '../shared/load-state.model';
 
-/** The document types of the logged-in admin's client. */
+/** The document types of the user's client: admins manage them, editors and admins add documents from them. */
 @Component({
   selector: 'dms-document-types-page',
-  imports: [MatButton, MatIconButton, MatIcon, MatTableModule, RouterLink],
+  imports: [MatButton, MatIconButton, MatIcon, MatTableModule, MatTooltip, RouterLink],
   templateUrl: './document-types-page.html',
 })
 export class DocumentTypesPage {
   private readonly api = inject(DocumentTypesApi);
   private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+
+  /** Editors see the list read-only, with only Add document. */
+  protected readonly canManage = computed(
+    () => this.auth.currentUser()?.canManageDocTypes === true,
+  );
 
   protected readonly columns = [
     'name',
@@ -86,6 +94,12 @@ export class DocumentTypesPage {
   }
 
   /** Who the buttons are about, for screen readers. */
+  protected addDocumentLabel(type: DocumentType): string {
+    return type.hasPublishedForm
+      ? $localize`:@@document-types.add-document-aria:Add document of type ${type.name}:name:`
+      : $localize`:@@document-types.add-document-unpublished-aria:Add document of type ${type.name}:name:: publish the form first`;
+  }
+
   protected editLabel(type: DocumentType): string {
     return $localize`:@@document-types.edit-aria:Edit ${type.name}:name:`;
   }

@@ -1,8 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import {
-  MatDialog,
   MatDialogActions,
   MatDialogContent,
   MatDialogRef,
@@ -13,8 +11,6 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { AuthService } from '../auth/auth.service';
 import type { Language } from '../auth/auth.model';
 import { LocaleService } from '../i18n/locale.service';
-import { UploadStore } from '../uploads/upload-store';
-import { LanguageSwitchDialog } from './language-switch-dialog';
 
 /** The user's preferences; for now only the language, applied when the user presses Accept. */
 @Component({
@@ -35,8 +31,6 @@ export class PreferencesDialog {
   protected readonly ref = inject<MatDialogRef<PreferencesDialog>>(MatDialogRef);
   private readonly auth = inject(AuthService);
   private readonly locale = inject(LocaleService);
-  private readonly uploads = inject(UploadStore);
-  private readonly dialog = inject(MatDialog);
 
   protected readonly language = computed(
     () => this.auth.currentUser()?.language ?? this.locale.current,
@@ -55,16 +49,6 @@ export class PreferencesDialog {
   protected async accept(): Promise<void> {
     const language = this.shown();
     this.failed.set(false);
-    // The switch reloads the page, which cancels the uploads in progress: ask first.
-    if (this.locale.wouldReload(language) && this.uploads.activeCount() > 0) {
-      const confirmed = await firstValueFrom(
-        this.dialog.open<LanguageSwitchDialog, void, boolean>(LanguageSwitchDialog).afterClosed(),
-      );
-      if (!confirmed) {
-        this.picked.set(null);
-        return;
-      }
-    }
     try {
       await this.auth.setLanguage(language);
       this.locale.switchTo(language);

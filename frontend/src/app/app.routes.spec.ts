@@ -8,10 +8,10 @@ import { routes } from './app.routes';
 import { AuthService } from './auth/auth.service';
 import { ClientsApi } from './clients/clients-api';
 import { DocumentsApi } from './documents/documents-api';
-import { UploadApi } from './uploads/upload-api';
+import { DocumentTypesApi } from './document-types/document-types-api';
 import { UsersApi } from './users/users-api';
 
-function setup(canUpload = true) {
+function setup(canAddDocuments = true, canManageDocTypes = true) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
@@ -21,12 +21,12 @@ function setup(canUpload = true) {
         provide: AuthService,
         useValue: {
           isAuthenticated: () => true,
-          currentUser: signal({ canUpload }),
+          currentUser: signal({ canAddDocuments, canManageDocTypes }),
           loadCurrentUser: vi.fn(),
           logout: vi.fn(),
         },
       },
-      { provide: UploadApi, useValue: { sign: vi.fn() } },
+      { provide: DocumentTypesApi, useValue: { list: vi.fn().mockResolvedValue([]) } },
       {
         provide: DocumentsApi,
         useValue: { list: vi.fn().mockResolvedValue([]), viewUrl: vi.fn() },
@@ -39,18 +39,26 @@ function setup(canUpload = true) {
 }
 
 describe('routes', () => {
-  it('lazy loads the upload page', async () => {
+  it('has no upload page any more', async () => {
     const harness = await setup();
 
-    await harness.navigateByUrl('/upload');
-
-    expect(harness.routeNativeElement?.querySelector('[data-testid="drop-zone"]')).not.toBeNull();
+    await expect(harness.navigateByUrl('/upload')).rejects.toThrow(/Cannot match any routes/);
   });
 
-  it('sends a user who cannot upload from /upload to the home page', async () => {
-    const harness = await setup(false);
+  it('lets an editor open the document types list but not the form designer', async () => {
+    const harness = await setup(true, false);
 
-    await harness.navigateByUrl('/upload');
+    await harness.navigateByUrl('/document-types');
+    expect(TestBed.inject(Router).url).toBe('/document-types');
+
+    await harness.navigateByUrl('/document-types/t1/form');
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+
+  it('sends a viewer from a new document page to the home page', async () => {
+    const harness = await setup(false, false);
+
+    await harness.navigateByUrl('/document-types/t1/documents/new');
 
     expect(TestBed.inject(Router).url).toBe('/');
   });
@@ -66,11 +74,9 @@ describe('routes', () => {
   it('renders pages inside the shell main landmark', async () => {
     const harness = await setup();
 
-    await harness.navigateByUrl('/upload');
+    await harness.navigateByUrl('/documents');
 
-    expect(
-      harness.routeNativeElement?.querySelector('main [data-testid="drop-zone"]'),
-    ).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('main section h2')).not.toBeNull();
   });
 
   it('lazy loads the documents list', async () => {

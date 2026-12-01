@@ -257,7 +257,7 @@ describe('AuthService current user', () => {
     firstName: 'Ana',
     lastName: 'García',
     language: 'es',
-    canUpload: false,
+    canAddDocuments: false,
     canManageDocTypes: false,
   };
   beforeEach(() => sessionStorage.clear());

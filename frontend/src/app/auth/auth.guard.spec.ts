@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CanMatchFn, Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import { authGuard, docTypesGuard, uploadGuard } from './auth.guard';
+import { addDocumentsGuard, authGuard, docTypesGuard, docTypesListGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 function run(authenticated: boolean) {
@@ -26,8 +26,11 @@ describe('authGuard', () => {
   });
 });
 
-describe('uploadGuard', () => {
-  function runUpload(initial: { canUpload: boolean } | null, loaded?: { canUpload: boolean }) {
+describe('addDocumentsGuard', () => {
+  function runAdd(
+    initial: { canAddDocuments: boolean } | null,
+    loaded?: { canAddDocuments: boolean },
+  ) {
     const currentUser = signal(initial);
     const loadCurrentUser = vi.fn(() => {
       if (loaded) currentUser.set(loaded);
@@ -37,20 +40,20 @@ describe('uploadGuard', () => {
       providers: [{ provide: AuthService, useValue: { currentUser, loadCurrentUser } }],
     });
     const result = TestBed.runInInjectionContext(() =>
-      uploadGuard({} as Route, [] as UrlSegment[], {} as Parameters<CanMatchFn>[2]),
+      addDocumentsGuard({} as Route, [] as UrlSegment[], {} as Parameters<CanMatchFn>[2]),
     );
     return { result: Promise.resolve(result), loadCurrentUser };
   }
 
-  it('lets a user who can upload through, without asking the API again', async () => {
-    const { result, loadCurrentUser } = runUpload({ canUpload: true });
+  it('lets a user who can add documents through, without asking the API again', async () => {
+    const { result, loadCurrentUser } = runAdd({ canAddDocuments: true });
 
     expect(await result).toBe(true);
     expect(loadCurrentUser).not.toHaveBeenCalled();
   });
 
-  it('sends a user who cannot upload to the home page', async () => {
-    const { result } = runUpload({ canUpload: false });
+  it('sends a user who cannot add documents to the home page', async () => {
+    const { result } = runAdd({ canAddDocuments: false });
 
     const url = (await result) as UrlTree;
     expect(url).toBeInstanceOf(UrlTree);
@@ -58,14 +61,14 @@ describe('uploadGuard', () => {
   });
 
   it('loads the user first when the page was opened directly and nobody is loaded yet', async () => {
-    const { result, loadCurrentUser } = runUpload(null, { canUpload: true });
+    const { result, loadCurrentUser } = runAdd(null, { canAddDocuments: true });
 
     expect(await result).toBe(true);
     expect(loadCurrentUser).toHaveBeenCalledTimes(1);
   });
 
   it('sends the user home when the profile cannot be loaded', async () => {
-    const { result } = runUpload(null);
+    const { result } = runAdd(null);
 
     expect(await result).toBeInstanceOf(UrlTree);
   });
@@ -103,5 +106,33 @@ describe('docTypesGuard', () => {
     const url = (await runDocTypes({ canManageDocTypes: false })) as UrlTree;
 
     expect(TestBed.inject(Router).serializeUrl(url)).toBe('/');
+  });
+});
+
+describe('docTypesListGuard', () => {
+  function runList(user: { canAddDocuments: boolean; canManageDocTypes: boolean }) {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(user), loadCurrentUser: vi.fn() } },
+      ],
+    });
+    return Promise.resolve(
+      TestBed.runInInjectionContext(() =>
+        docTypesListGuard({} as Route, [] as UrlSegment[], {} as Parameters<CanMatchFn>[2]),
+      ),
+    );
+  }
+
+  it.each([
+    ['an admin', { canAddDocuments: true, canManageDocTypes: true }],
+    ['an editor', { canAddDocuments: true, canManageDocTypes: false }],
+  ])('lets %s see the list', async (_, user) => {
+    expect(await runList(user)).toBe(true);
+  });
+
+  it('sends a viewer home', async () => {
+    expect(await runList({ canAddDocuments: false, canManageDocTypes: false })).toBeInstanceOf(
+      UrlTree,
+    );
   });
 });

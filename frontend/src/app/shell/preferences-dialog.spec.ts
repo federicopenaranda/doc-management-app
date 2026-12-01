@@ -4,7 +4,6 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { AuthService } from '../auth/auth.service';
 import type { CurrentUser } from '../auth/auth.model';
 import { LocaleService } from '../i18n/locale.service';
-import { UploadStore } from '../uploads/upload-store';
 import { PreferencesDialog } from './preferences-dialog';
 
 const ana: CurrentUser = {
@@ -13,14 +12,14 @@ const ana: CurrentUser = {
   firstName: 'Ana',
   lastName: 'García',
   language: 'en',
-  canUpload: false,
+  canAddDocuments: false,
   canManageDocTypes: false,
 };
 
 async function setup(
   setLanguage: (language: string) => Promise<void> = () => Promise.resolve(),
   user: CurrentUser | null = ana,
-  { activeUploads = 0, willReload = false } = {},
+  { willReload = false } = {},
 ) {
   const auth = { currentUser: signal<CurrentUser | null>(user), setLanguage: vi.fn(setLanguage) };
   const locale = { current: 'es', switchTo: vi.fn(), wouldReload: vi.fn(() => willReload) };
@@ -29,7 +28,6 @@ async function setup(
     providers: [
       { provide: AuthService, useValue: auth },
       { provide: LocaleService, useValue: locale },
-      { provide: UploadStore, useValue: { activeCount: signal(activeUploads) } },
       { provide: MatDialogRef, useValue: ref },
     ],
   });
@@ -123,59 +121,13 @@ describe('PreferencesDialog', () => {
     expect(ref.close).toHaveBeenCalled();
   });
 
-  describe('when the language switch reloads the page', () => {
-    const pickSpanish = async () => {
-      await fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
-      await fireEvent.click(await screen.findByRole('option', { name: 'Español' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    };
+  it('switches straight away, even when the switch reloads the page (no upload can be in progress any more)', async () => {
+    const { auth } = await setup(undefined, ana, { willReload: true });
+    await fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Español' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
 
-    it('does not ask when no upload is in progress', async () => {
-      const { auth } = await setup(undefined, ana, { willReload: true });
-
-      await pickSpanish();
-
-      await waitFor(() => expect(auth.setLanguage).toHaveBeenCalledWith('es'));
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-    });
-
-    it('asks first when uploads are in progress, and switches only after the user confirms', async () => {
-      const { auth, locale } = await setup(undefined, ana, { activeUploads: 2, willReload: true });
-
-      await pickSpanish();
-
-      const question = await screen.findByRole('dialog', { name: 'Change the language?' });
-      expect(question.textContent).toContain('uploads');
-      expect(auth.setLanguage).not.toHaveBeenCalled();
-      await fireEvent.click(within(question).getByRole('button', { name: 'Change language' }));
-      await waitFor(() => expect(auth.setLanguage).toHaveBeenCalledWith('es'));
-      expect(locale.switchTo).toHaveBeenCalledExactlyOnceWith('es');
-    });
-
-    it('changes nothing when the user cancels, and shows the old language again', async () => {
-      const { auth, locale } = await setup(undefined, ana, { activeUploads: 1, willReload: true });
-
-      await pickSpanish();
-      const question = await screen.findByRole('dialog', { name: 'Change the language?' });
-      await fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
-
-      await waitFor(() =>
-        expect(screen.queryByRole('dialog', { name: 'Change the language?' })).toBeNull(),
-      );
-      expect(auth.setLanguage).not.toHaveBeenCalled();
-      expect(locale.switchTo).not.toHaveBeenCalled();
-      await waitFor(() =>
-        expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toContain('English'),
-      );
-    });
-
-    it('does not ask when nothing would reload (the dev server), even with uploads running', async () => {
-      const { auth } = await setup(undefined, ana, { activeUploads: 3, willReload: false });
-
-      await pickSpanish();
-
-      await waitFor(() => expect(auth.setLanguage).toHaveBeenCalledWith('es'));
-      expect(screen.queryByRole('dialog', { name: 'Change the language?' })).toBeNull();
-    });
+    await waitFor(() => expect(auth.setLanguage).toHaveBeenCalledWith('es'));
+    expect(screen.queryByRole('dialog', { name: 'Change the language?' })).toBeNull();
   });
 });

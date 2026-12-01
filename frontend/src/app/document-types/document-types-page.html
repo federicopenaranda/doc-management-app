@@ -1,12 +1,14 @@
 <section aria-labelledby="document-types-title" class="mx-auto flex max-w-5xl flex-col gap-4 p-8">
   <h2 id="document-types-title" class="text-2xl font-medium" i18n>Document Types</h2>
 
-  <div>
-    <a matButton="filled" routerLink="/document-types/new">
-      <mat-icon aria-hidden="true" fontIcon="add" />
-      <ng-container i18n>Add document type</ng-container>
-    </a>
-  </div>
+  @if (canManage()) {
+    <div>
+      <a matButton="filled" routerLink="/document-types/new">
+        <mat-icon aria-hidden="true" fontIcon="add" />
+        <ng-container i18n>Add document type</ng-container>
+      </a>
+    </div>
+  }
 
   @if (actionError()) {
     <p role="alert" class="text-red-800" i18n>Could not update the document type</p>
@@ -61,38 +63,63 @@
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef i18n>Actions</th>
             <td mat-cell *matCellDef="let type">
-              <a
-                matIconButton
-                [routerLink]="['/document-types', type.id, 'form']"
-                [attr.aria-label]="designLabel(type)"
-              >
-                <mat-icon fontIcon="design_services" />
-              </a>
-              <a
-                matIconButton
-                [routerLink]="['/document-types', type.id, 'edit']"
-                [attr.aria-label]="editLabel(type)"
-              >
-                <mat-icon fontIcon="edit" />
-              </a>
-              <button
-                matIconButton
-                type="button"
-                [disabled]="busy()"
-                [attr.aria-label]="toggleLabel(type)"
-                (click)="toggleEnabled(type)"
-              >
-                <mat-icon [fontIcon]="type.enabled ? 'block' : 'check_circle'" />
-              </button>
-              <button
-                matIconButton
-                type="button"
-                [disabled]="busy()"
-                [attr.aria-label]="archiveLabel(type)"
-                (click)="archive(type)"
-              >
-                <mat-icon fontIcon="delete" />
-              </button>
+              @if (type.enabled) {
+                @if (type.hasPublishedForm) {
+                  <a
+                    matIconButton
+                    [routerLink]="['/document-types', type.id, 'documents', 'new']"
+                    [attr.aria-label]="addDocumentLabel(type)"
+                  >
+                    <mat-icon fontIcon="note_add" />
+                  </a>
+                } @else {
+                  <!-- A disabled button gets no hover events: the tooltip sits on a wrapper. -->
+                  <span i18n-matTooltip matTooltip="Publish the form first">
+                    <button
+                      matIconButton
+                      type="button"
+                      disabled
+                      [attr.aria-label]="addDocumentLabel(type)"
+                    >
+                      <mat-icon fontIcon="note_add" />
+                    </button>
+                  </span>
+                }
+              }
+              @if (canManage()) {
+                <a
+                  matIconButton
+                  [routerLink]="['/document-types', type.id, 'form']"
+                  [attr.aria-label]="designLabel(type)"
+                >
+                  <mat-icon fontIcon="design_services" />
+                </a>
+                <a
+                  matIconButton
+                  [routerLink]="['/document-types', type.id, 'edit']"
+                  [attr.aria-label]="editLabel(type)"
+                >
+                  <mat-icon fontIcon="edit" />
+                </a>
+                <button
+                  matIconButton
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="toggleLabel(type)"
+                  (click)="toggleEnabled(type)"
+                >
+                  <mat-icon [fontIcon]="type.enabled ? 'block' : 'check_circle'" />
+                </button>
+                <button
+                  matIconButton
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="archiveLabel(type)"
+                  (click)="archive(type)"
+                >
+                  <mat-icon fontIcon="delete" />
+                </button>
+              }
             </td>
           </ng-container>
 

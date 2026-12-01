@@ -6,3 +6,11 @@ export interface DocumentItem {
   sizeBytes: number;
   createdAt: string;
 }
+
+/** Resolves the HTTP status (the caller decides what it means); rejects only on network failure. */
+export type PutFile = (
+  url: string,
+  headers: Record<string, string>,
+  file: Blob,
+  onProgress: (percent: number) => void,
+) => Promise<number>;
