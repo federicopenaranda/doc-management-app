@@ -17,5 +17,7 @@ import { FormsService } from './forms/forms.service.js';
     FormsService,
     FormsRepository,
   ],
+  // Adding documents reads the types and their published forms.
+  exports: [DocumentTypesRepository, FormsRepository],
 })
 export class DocumentTypesModule {}

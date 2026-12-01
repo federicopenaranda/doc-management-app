@@ -1,4 +1,6 @@
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import { DocumentTypesApi } from './document-types-api';
 import type { DocumentType } from './document-type.model';
@@ -13,6 +15,7 @@ const type = (over: Partial<DocumentType>): DocumentType => ({
   updatedAt: '2026-11-30T12:00:00.000Z',
   createdByName: 'Ana García',
   updatedByName: 'Luis Pérez',
+  hasPublishedForm: true,
   ...over,
 });
 const invoice = type({});
@@ -25,7 +28,7 @@ const contracts = type({
   updatedByName: null,
 });
 
-async function setup(list: () => Promise<DocumentType[]>) {
+async function setup(list: () => Promise<DocumentType[]>, canManageDocTypes = true) {
   const api = {
     list: vi.fn(list),
     setEnabled: vi.fn(async (id: string, enabled: boolean) => ({
@@ -35,7 +38,14 @@ async function setup(list: () => Promise<DocumentType[]>) {
     archive: vi.fn(async () => undefined),
   };
   await render(DocumentTypesPage, {
-    providers: [provideRouter([]), { provide: DocumentTypesApi, useValue: api }],
+    providers: [
+      provideRouter([]),
+      { provide: DocumentTypesApi, useValue: api },
+      {
+        provide: AuthService,
+        useValue: { currentUser: signal({ canAddDocuments: true, canManageDocTypes }) },
+      },
+    ],
   });
   return { api };
 }
@@ -43,6 +53,42 @@ async function setup(list: () => Promise<DocumentType[]>) {
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
 describe('DocumentTypesPage', () => {
+  it('has an Add document link per enabled type with a published form', async () => {
+    await setup(async () => [invoice]);
+
+    const link = await screen.findByRole('link', { name: 'Add document of type Invoice' });
+    expect(link.getAttribute('href')).toBe('/document-types/t1/documents/new');
+  });
+
+  it('has no Add document for a disabled type', async () => {
+    await setup(async () => [contracts]);
+
+    await screen.findByRole('table');
+    expect(screen.queryByRole('link', { name: /add document of type/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /add document of type/i })).toBeNull();
+  });
+
+  it('greys out Add document for a type with no published form, saying why', async () => {
+    await setup(async () => [type({ hasPublishedForm: false })]);
+
+    const add = (await screen.findByRole('button', {
+      name: 'Add document of type Invoice: publish the form first',
+    })) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+  });
+
+  it('shows an editor the list without the admin actions', async () => {
+    await setup(async () => [invoice], false);
+
+    await screen.findByRole('table');
+    expect(screen.queryByRole('link', { name: /add document type/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /design form/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^edit/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(disable|enable)/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^archive/i })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Add document of type Invoice' })).toBeTruthy();
+  });
+
   it('shows a heading and an "Add document type" link to the form', async () => {
     await setup(async () => []);
 

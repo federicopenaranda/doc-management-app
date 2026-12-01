@@ -1,9 +1,8 @@
-import { TestBed } from '@angular/core/testing';
 import { fireEvent, render, screen } from '@testing-library/angular';
-import { FormDesignerStore } from './form-designer.store';
+import type { FormGroup } from '@angular/forms';
+import { buildFillForm } from './fill-form';
 import { FormPreview } from './form-preview';
-import { FormsApi } from './forms-api';
-import type { FormField, FormState } from './form.model';
+import type { FormDefinition, FormField } from './form.model';
 import { newField } from './form-rules';
 
 const invoice: FormField = {
@@ -22,35 +21,21 @@ const status: FormField = {
 };
 const section: FormField = { ...newField('heading', new Set(), 'Payment') };
 
-async function setup() {
-  const state: FormState = {
-    draft: {
-      id: 'r1',
-      version: null,
-      status: 'draft',
-      definition: {
-        schemaVersion: 1,
-        tabs: [
-          { id: 't_a', label: 'General', fields: [invoice, section, status] },
-          { id: 't_b', label: 'Amounts', fields: [newField('money', new Set(), 'Total')] },
-        ],
-        conditions: [],
-      },
-      updatedAt: '2026-11-30T12:00:00.000Z',
-      updatedByName: 'Ana',
-      publishedAt: null,
-      publishedByName: null,
+const definition: FormDefinition = {
+  schemaVersion: 1,
+  tabs: [
+    { id: 't_a', label: 'General', fields: [invoice, section, status] },
+    {
+      id: 't_b',
+      label: 'Amounts',
+      fields: [newField('money', new Set(), 'Total'), newField('file', new Set(), 'Scans')],
     },
-    published: null,
-    usedKeys: [],
-  };
-  await render(FormPreview, {
-    providers: [
-      FormDesignerStore,
-      { provide: FormsApi, useValue: { get: vi.fn(async () => state) } },
-    ],
-  });
-  await TestBed.inject(FormDesignerStore).load('type-1');
+  ],
+  conditions: [],
+};
+
+async function setup(form: FormGroup | null = null) {
+  await render(FormPreview, { inputs: { definition, form } });
   await screen.findByRole('region', { name: /preview/i });
 }
 
@@ -79,5 +64,40 @@ describe('FormPreview', () => {
 
     expect(screen.getByRole('spinbutton', { name: /total/i })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /invoice number/i })).toBeNull();
+  });
+
+  it('shows a designed file field as not available yet', async () => {
+    await setup();
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'Amounts' }));
+
+    expect(screen.getByText(/not available yet/i)).toBeTruthy();
+  });
+
+  describe('filling in (with a form)', () => {
+    it('enables the inputs and writes what is typed into the form, by key', async () => {
+      const form = buildFillForm(definition);
+      await setup(form);
+
+      const input = screen.getByRole('textbox', { name: /invoice number/i }) as HTMLInputElement;
+      expect(input.disabled).toBe(false);
+      await fireEvent.input(input, { target: { value: 'A-17' } });
+
+      expect(form.value[invoice.key!]).toBe('A-17');
+    });
+
+    it('marks a tab holding a touched field with a problem', async () => {
+      const form = buildFillForm(definition);
+      form.markAllAsTouched();
+      await setup(form);
+
+      expect(
+        screen.getByRole('tab', { name: /general/i }).querySelector('[aria-label="Has errors"]'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('tab', { name: 'Amounts' }).querySelector('[aria-label="Has errors"]'),
+      ).toBeNull();
+      expect(screen.getByText(/this field is required/i)).toBeTruthy();
+    });
   });
 });

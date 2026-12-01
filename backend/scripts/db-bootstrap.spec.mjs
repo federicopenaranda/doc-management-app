@@ -238,6 +238,46 @@ describe('bootstrapStatements', () => {
       );
     });
 
+    it('adds the type, form version, values, sha256 and authors, after the form table exists', () => {
+      const added = [
+        'ADD COLUMN IF NOT EXISTS client_doc_type_id uuid REFERENCES client_doc_type(id)',
+        'ADD COLUMN IF NOT EXISTS client_doc_type_form_id uuid REFERENCES client_doc_type_form(id)',
+        `ADD COLUMN IF NOT EXISTS "values" jsonb NOT NULL DEFAULT '{}'`,
+        'ADD COLUMN IF NOT EXISTS sha256 text',
+        'ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id)',
+        'ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES users(id)',
+      ];
+      const formTable = at('CREATE TABLE IF NOT EXISTS client_doc_type_form');
+      for (const column of added) {
+        expect(sql).toContain(`ALTER TABLE documents ${column}`);
+        expect(at(`ALTER TABLE documents ${column}`)).toBeGreaterThan(
+          formTable,
+        );
+      }
+    });
+
+    it('makes the file columns optional (a document may have no digital document)', () => {
+      for (const column of [
+        'storage_path',
+        'original_name',
+        'size_bytes',
+        'uploaded_by',
+      ]) {
+        expect(sql).toContain(
+          `ALTER TABLE documents ALTER COLUMN ${column} DROP NOT NULL`,
+        );
+      }
+    });
+
+    it('allows one file per sha256 within a client', () => {
+      const unique =
+        'CREATE UNIQUE INDEX IF NOT EXISTS documents_client_sha256_key ON documents (client_id, sha256) WHERE sha256 IS NOT NULL';
+      expect(sql).toContain(unique);
+      expect(at(unique)).toBeGreaterThan(
+        at('ALTER TABLE documents ADD COLUMN IF NOT EXISTS sha256 text'),
+      );
+    });
+
     it('allows one row per storage path (a redelivered message updates it) and indexes the list by client', () => {
       expect(sql).toContain(
         'CREATE UNIQUE INDEX IF NOT EXISTS documents_storage_path_key ON documents (storage_path)',

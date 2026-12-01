@@ -30,17 +30,7 @@
       <mat-icon fontIcon="description" />
       <span i18n>Documents</span>
     </a>
-    @if (canUpload()) {
-      <a
-        routerLink="/upload"
-        (click)="closed.emit()"
-        class="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-(--mat-sys-surface-container-high)"
-      >
-        <mat-icon fontIcon="upload_file" />
-        <span i18n>Upload</span>
-      </a>
-    }
-    @if (canManageDocTypes()) {
+    @if (canAddDocuments() || canManageDocTypes()) {
       <a
         routerLink="/document-types"
         (click)="closed.emit()"

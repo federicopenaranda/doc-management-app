@@ -5,6 +5,7 @@ import {
   type FormField,
   type FormProblem,
   type FormProblemCode,
+  type ValueProblem,
 } from './form.model.js';
 
 // ---- Structure: what a draft must look like to be saved at all (it may still be incomplete). ----
@@ -435,4 +436,56 @@ export function usedKeys(published: FormDefinition[]): string[] {
       ),
     ),
   ].filter((k): k is string => k !== null);
+}
+
+// ---- Filling in a document: the same rules are in the frontend's form-rules.ts. ----
+
+/** Empty means missing: null, blank text and an empty list are "no value". */
+export function isMissing(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'string' && value.trim() === '') ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** Headings hold no value, and file fields are not available for filling in yet. */
+const fillable = (f: FormField) => f.type !== 'heading' && f.type !== 'file';
+
+/** What stops these values being saved for this version of the form. */
+export function valueProblems(
+  def: FormDefinition,
+  values: Record<string, unknown>,
+): ValueProblem[] {
+  const fields = def.tabs.flatMap((t) => t.fields);
+  const problems: ValueProblem[] = [];
+  for (const f of fields.filter(fillable)) {
+    const value = values[f.key!];
+    if (isMissing(value)) {
+      if (f.required) problems.push({ fieldKey: f.key!, code: 'required' });
+    } else if (!valueIsValid(f, value)) {
+      problems.push({ fieldKey: f.key!, code: 'invalid' });
+    }
+  }
+  for (const key of Object.keys(values)) {
+    const f = fields.find((x) => x.key === key);
+    if (!f) problems.push({ fieldKey: key, code: 'unknown-key' });
+    else if (!fillable(f) && !isMissing(values[key]))
+      problems.push({ fieldKey: key, code: 'not-fillable' });
+  }
+  return problems;
+}
+
+/** The values as they are stored: only fillable fields of this version, missing ones dropped. */
+export function cleanValues(
+  def: FormDefinition,
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  const keys = new Set(
+    def.tabs.flatMap((t) => t.fields.filter(fillable).map((f) => f.key)),
+  );
+  return Object.fromEntries(
+    Object.entries(values).filter(([k, v]) => keys.has(k) && !isMissing(v)),
+  );
 }

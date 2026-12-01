@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { parseOriginal, processedKey } from './document-key.js';
@@ -20,9 +21,9 @@ export class DocumentsService {
 
   /** Turns one original into `processed/<client>/<doc>/document.md`, in the same bucket. Errors propagate so Pub/Sub retries. */
   async process(event: DocumentEvent): Promise<void> {
-    // First, so the document is listed even when reading its text fails; a failure here retries the whole message.
-    await this.record(event);
     const bytes = await this.store.download(event.bucket, event.name);
+    // Before reading the text, so the document shows its file even when Tika fails; a database failure retries the message.
+    await this.record(event, createHash('sha256').update(bytes).digest('hex'));
     const result = await this.tika.extract(bytes, event.contentType);
     const okf = buildOkf({
       title: result.title ?? event.name.split('/').pop() ?? event.name,
@@ -36,26 +37,28 @@ export class DocumentsService {
     await this.store.upload(event.bucket, key, okf);
   }
 
-  /** Adds the document to its client's list. A file with no valid uploader (uploaded before the list existed) is skipped. */
-  private async record(event: DocumentEvent): Promise<void> {
-    const original = parseOriginal(event.name);
+  /** Completes the saved document with its file. Problems are logged, never retried: retrying cannot fix them. */
+  private async record(event: DocumentEvent, sha256: string): Promise<void> {
     const uploadedBy = z.uuid().safeParse(event.metadata?.['uploaded-by']);
-    if (!original || !uploadedBy.success) {
-      this.logger.warn(
-        `Not adding ${event.name} to the list: no valid uploader`,
-      );
+    if (!parseOriginal(event.name) || !uploadedBy.success) {
+      this.logger.warn(`Not recording ${event.name}: no valid uploader`);
       return;
     }
-    const recorded = await this.documents.record({
-      clientFolder: original.clientFolder,
+    const { result, previousSha256 } = await this.documents.landed({
       storagePath: event.name,
-      originalName: original.fileName,
       sizeBytes: event.size,
       uploadedBy: uploadedBy.data,
+      sha256,
     });
-    if (!recorded) {
+    if (result === 'unknown') {
+      this.logger.warn(`No saved document has the file ${event.name}`);
+    } else if (result === 'sha-clash') {
+      this.logger.error(
+        `The file ${event.name} has the sha256 of another document of its client; its stored sha256 was kept`,
+      );
+    } else if (previousSha256 !== null && previousSha256 !== sha256) {
       this.logger.warn(
-        `Not adding ${event.name} to the list: no client has that folder`,
+        `The sha256 sent by the browser for ${event.name} did not match the file; the real one was stored`,
       );
     }
   }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, docTypesGuard, uploadGuard } from './auth/auth.guard';
+import { addDocumentsGuard, authGuard, docTypesGuard, docTypesListGuard } from './auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -21,13 +21,8 @@ export const routes: Routes = [
         loadComponent: () => import('./documents/documents-page').then((m) => m.DocumentsPage),
       },
       {
-        path: 'upload',
-        canMatch: [uploadGuard],
-        loadComponent: () => import('./uploads/upload-page').then((m) => m.UploadPage),
-      },
-      {
         path: 'document-types',
-        canMatch: [docTypesGuard],
+        canMatch: [docTypesListGuard],
         children: [
           {
             path: '',
@@ -37,13 +32,21 @@ export const routes: Routes = [
           },
           {
             path: 'new',
+            canMatch: [docTypesGuard],
             loadComponent: () =>
               import('./document-types/document-type-form-page').then(
                 (m) => m.DocumentTypeFormPage,
               ),
           },
           {
+            path: ':id/documents/new',
+            canMatch: [addDocumentsGuard],
+            loadComponent: () =>
+              import('./documents/document-entry-page').then((m) => m.DocumentEntryPage),
+          },
+          {
             path: ':id/form',
+            canMatch: [docTypesGuard],
             loadComponent: () =>
               import('./document-types/form-designer/form-designer-page').then(
                 (m) => m.FormDesignerPage,
@@ -51,6 +54,7 @@ export const routes: Routes = [
           },
           {
             path: ':id/edit',
+            canMatch: [docTypesGuard],
             loadComponent: () =>
               import('./document-types/document-type-form-page').then(
                 (m) => m.DocumentTypeFormPage,

@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { UsersRepository } from '../auth/users.repository.js';
 import type { Env } from '../config/env.validation.js';
 import type { UrlSigner } from '../uploads/upload.model.js';
-import { NOW } from '../uploads/uploads.service.js';
+import { NOW } from '../uploads/now.js';
 import { URL_SIGNER } from '../uploads/url-signer.js';
 import type { DocumentSummary } from './document.model.js';
 import { DocumentsRepository } from './documents.repository.js';

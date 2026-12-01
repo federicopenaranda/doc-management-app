@@ -18,14 +18,14 @@ async function setup() {
 }
 
 describe('Shell', () => {
-  it('shows the Upload entry in the menu for a user who can upload', async () => {
+  it('shows the Document Types entry in the menu for a user who can add documents', async () => {
     await render(Shell, {
       providers: [
         provideRouter([]),
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ canUpload: true }),
+            currentUser: signal({ canAddDocuments: true, canManageDocTypes: false }),
             loadCurrentUser: vi.fn(),
             logout: vi.fn(),
           },
@@ -35,7 +35,7 @@ describe('Shell', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: /open menu/i }));
 
-    expect(screen.getByRole('link', { name: 'Upload' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Document Types' })).toBeTruthy();
   });
 
   it('renders exactly one main landmark', async () => {

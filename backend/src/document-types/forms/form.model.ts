@@ -97,3 +97,11 @@ export interface FormVersionSummary {
   publishedAt: Date;
   publishedByName: string | null;
 }
+
+/** Why one value of a document cannot be saved. `code` is what the frontend translates. */
+type ValueProblemCode = 'unknown-key' | 'required' | 'invalid' | 'not-fillable';
+
+export interface ValueProblem {
+  fieldKey: string;
+  code: ValueProblemCode;
+}

@@ -1,16 +1,11 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module.js';
-import { UploadsController } from './uploads.controller.js';
-import { NOW, UploadsService } from './uploads.service.js';
+import { NOW } from './now.js';
 import { URL_SIGNER, gcsUrlSigner } from './url-signer.js';
 
+/** The URL signer and the clock, shared by adding documents (signed PUT) and the documents list (signed read). */
 @Module({
-  imports: [AuthModule],
-  controllers: [UploadsController],
-  // The documents list signs read links with the same signer.
   exports: [URL_SIGNER, NOW],
   providers: [
-    UploadsService,
     { provide: URL_SIGNER, useFactory: () => gcsUrlSigner() },
     { provide: NOW, useValue: () => new Date() },
   ],

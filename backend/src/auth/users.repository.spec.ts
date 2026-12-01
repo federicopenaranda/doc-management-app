@@ -331,15 +331,16 @@ describe('UsersRepository.clientIsActive', () => {
   });
 });
 
-describe('UsersRepository.uploadFolderOf', () => {
-  it('asks for the folder of the active client of an active, not archived user with an active editor or admin role', async () => {
+describe('UsersRepository.documentsAccessOf', () => {
+  it('asks for the client and folder of the active client of an active, not archived user with an active editor or admin role', async () => {
     const { repository, query } = setup([
-      { storage_folder: 'acme-20261103-3f9a1c2b' },
+      { client_id: 'c1', storage_folder: 'acme-20261103-3f9a1c2b' },
     ]);
 
-    expect(await repository.uploadFolderOf('u1')).toBe(
-      'acme-20261103-3f9a1c2b',
-    );
+    expect(await repository.documentsAccessOf('u1')).toEqual({
+      clientId: 'c1',
+      storageFolder: 'acme-20261103-3f9a1c2b',
+    });
 
     const [sql, params] = query.mock.calls[0] as [string, string[]];
     expect(params).toEqual(['u1']);
@@ -355,7 +356,7 @@ describe('UsersRepository.uploadFolderOf', () => {
   it('is null when no row qualifies', async () => {
     const { repository } = setup([]);
 
-    expect(await repository.uploadFolderOf('u1')).toBeNull();
+    expect(await repository.documentsAccessOf('u1')).toBeNull();
   });
 });
 

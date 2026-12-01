@@ -10,7 +10,12 @@ import { DocumentTypesService } from './document-types.service.js';
 const type = { id: 't1', name: 'Invoice' };
 const input = { name: 'Invoice', documentType: 'record' as const };
 
-function setup(clientId: string | null = 'c1') {
+function setup(
+  clientId: string | null = 'c1',
+  access: { clientId: string; storageFolder: string } | null = clientId
+    ? { clientId, storageFolder: 'acme' }
+    : null,
+) {
   const repo = {
     list: vi.fn().mockResolvedValue([type]),
     create: vi.fn().mockResolvedValue({ status: 'ok', documentType: type }),
@@ -18,7 +23,10 @@ function setup(clientId: string | null = 'c1') {
     setEnabled: vi.fn().mockResolvedValue(type),
     archive: vi.fn().mockResolvedValue(true),
   };
-  const users = { adminClientOf: vi.fn().mockResolvedValue(clientId) };
+  const users = {
+    adminClientOf: vi.fn().mockResolvedValue(clientId),
+    documentsAccessOf: vi.fn().mockResolvedValue(access),
+  };
   const service = new DocumentTypesService(
     users as unknown as UsersRepository,
     repo as unknown as DocumentTypesRepository,
@@ -31,7 +39,7 @@ describe('DocumentTypesService', () => {
     const { service, repo, users } = setup();
 
     expect(await service.list('u1')).toEqual([type]);
-    expect(users.adminClientOf).toHaveBeenCalledWith('u1');
+    expect(users.documentsAccessOf).toHaveBeenCalledWith('u1');
     expect(repo.list).toHaveBeenCalledWith('c1');
 
     await service.create('u1', input);
@@ -57,6 +65,22 @@ describe('DocumentTypesService', () => {
     expect(repo.list).not.toHaveBeenCalled();
     expect(repo.create).not.toHaveBeenCalled();
     expect(repo.archive).not.toHaveBeenCalled();
+  });
+
+  it('lets an editor (who may add documents) list the types but not change them', async () => {
+    const { service, repo } = setup(null, {
+      clientId: 'c1',
+      storageFolder: 'acme',
+    });
+
+    expect(await service.list('u1')).toEqual([type]);
+    expect(repo.list).toHaveBeenCalledWith('c1');
+    await expect(service.create('u1', input)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.setEnabled('u1', 't1', true)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('answers 409 for a name already used in the client', async () => {

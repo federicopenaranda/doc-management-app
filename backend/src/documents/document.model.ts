@@ -1,3 +1,5 @@
+import type { FormDefinition } from '../document-types/forms/form.model.js';
+
 export interface DocumentEvent {
   bucket: string;
   name: string;
@@ -12,18 +14,53 @@ export interface DocumentEvent {
 /** One row of the list of documents of a client. */
 export interface DocumentSummary {
   id: string;
-  name: string;
-  sizeBytes: number;
+  /** Null for files uploaded before documents had types. */
+  typeName: string | null;
+  /** The file name; null when the document has no digital document. */
+  name: string | null;
+  /** Null while the file has not landed (or when there is no file). */
+  sizeBytes: number | null;
+  createdByName: string | null;
   createdAt: Date;
 }
 
-/** A document to add to the list of its client. */
-export interface NewDocument {
-  clientFolder: string;
+/** What the new-document page needs: the type and its latest published form version. */
+export interface NewDocumentForm {
+  type: { id: string; name: string };
+  form: { id: string; version: number; definition: FormDefinition };
+}
+
+/** A saved document, plus the signed PUT for its file when one was announced. */
+export interface CreatedDocument {
+  id: string;
+  upload: { url: string; headers: Record<string, string> } | null;
+}
+
+/** A document filled in from a published form; the file fields are null when it has no digital document. */
+export interface NewEntry {
+  id: string;
+  clientId: string;
+  typeId: string;
+  formId: string;
+  values: Record<string, unknown>;
+  createdBy: string;
+  storagePath: string | null;
+  originalName: string | null;
+  sha256: string | null;
+}
+
+/** What the worker learns when the file of a document lands in the bucket. */
+export interface LandedFile {
   storagePath: string;
-  originalName: string;
   sizeBytes: number;
   uploadedBy: string;
+  sha256: string;
+}
+
+export interface LandedResult {
+  /** unknown: no document has that path. sha-clash: another document of the client has that sha256 (kept as it was). */
+  result: 'updated' | 'unknown' | 'sha-clash';
+  previousSha256: string | null;
 }
 
 export interface ObjectStore {

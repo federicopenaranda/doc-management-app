@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 const MAX_SLUG = 60;
 
 function slugOf(objectName: string): string {
@@ -16,18 +14,18 @@ function slugOf(objectName: string): string {
   return slug || 'document';
 }
 
-/** Folder of one document inside its client's folder: `<file name slug>-<hash>`, the same for the original and the processed copy. */
-export function docFolder(storageFolder: string, fileName: string): string {
-  const hash = createHash('sha256')
-    .update(`${storageFolder}\n${fileName}`)
-    .digest('hex')
-    .slice(0, 8);
-  return `${slugOf(fileName)}-${hash}`;
+/** Folder of a document saved before its file arrives: `<file name slug>-<first 8 hex of the document id>`. */
+export function docFolderForId(fileName: string, documentId: string): string {
+  return `${slugOf(fileName)}-${documentId.replace(/-/g, '').slice(0, 8)}`;
 }
 
-/** Where an upload lands: `originals/<client folder>/<doc folder>/<file name>`. */
-export function originalKey(storageFolder: string, fileName: string): string {
-  return `originals/${storageFolder}/${docFolder(storageFolder, fileName)}/${fileName}`;
+/** Where a document's digital document lands: `originals/<client folder>/<docFolderForId>/<file name>`. */
+export function originalKeyForId(
+  storageFolder: string,
+  fileName: string,
+  documentId: string,
+): string {
+  return `originals/${storageFolder}/${docFolderForId(fileName, documentId)}/${fileName}`;
 }
 
 /**

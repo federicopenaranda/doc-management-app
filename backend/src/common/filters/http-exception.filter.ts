@@ -26,7 +26,12 @@ interface HttpExceptionBody {
   /** The input every message is about. */
   field?: string;
   /** Structured errors, each with its own field. */
-  errors?: { message: string; field?: string; errorCode?: string }[];
+  errors?: {
+    message: string;
+    field?: string;
+    errorCode?: string;
+    details?: Record<string, string>;
+  }[];
 }
 
 /** Turns every error into the standard response shape; unexpected errors never leak their cause. */
@@ -93,6 +98,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return body.errors.map((error) => ({
         ...item(error.message, error.field),
         errorCode: error.errorCode ?? errorCode,
+        ...(error.details ? { details: error.details } : {}),
       }));
     }
     return [body.message ?? exception.message]

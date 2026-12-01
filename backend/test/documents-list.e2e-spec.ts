@@ -16,15 +16,17 @@ async function createApp(clientId: string | null = 'client-1') {
   const { DatabaseService } =
     await import('./../src/database/database.service.js');
   const query = vi.fn((sql: string, params: string[] = []) => {
-    if (sql.includes('FROM documents WHERE client_id')) {
+    if (sql.includes('WHERE d.client_id = $1')) {
       return Promise.resolve({
         rows:
           params[0] === 'client-1'
             ? [
                 {
                   id: DOC_ID,
+                  type_name: 'Invoice',
                   original_name: 'Report.pdf',
                   size_bytes: '1234',
+                  created_by_name: 'Ana García',
                   created_at: new Date('2026-11-20T12:00:00Z'),
                 },
               ]
@@ -100,8 +102,10 @@ describe('documents of the client (e2e)', () => {
     expect(response.body.data).toEqual([
       {
         id: DOC_ID,
+        typeName: 'Invoice',
         name: 'Report.pdf',
         sizeBytes: 1234,
+        createdByName: 'Ana García',
         createdAt: '2026-11-20T12:00:00.000Z',
       },
     ]);

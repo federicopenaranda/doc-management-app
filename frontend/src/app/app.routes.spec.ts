@@ -5,13 +5,14 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_URL } from './api-url';
 import { routes } from './app.routes';
+import { addDocumentsGuard, docTypesGuard, docTypesListGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
 import { ClientsApi } from './clients/clients-api';
 import { DocumentsApi } from './documents/documents-api';
-import { UploadApi } from './uploads/upload-api';
+import { DocumentTypesApi } from './document-types/document-types-api';
 import { UsersApi } from './users/users-api';
 
-function setup(canUpload = true) {
+function setup(canAddDocuments = true, canManageDocTypes = true) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
@@ -21,12 +22,12 @@ function setup(canUpload = true) {
         provide: AuthService,
         useValue: {
           isAuthenticated: () => true,
-          currentUser: signal({ canUpload }),
+          currentUser: signal({ canAddDocuments, canManageDocTypes }),
           loadCurrentUser: vi.fn(),
           logout: vi.fn(),
         },
       },
-      { provide: UploadApi, useValue: { sign: vi.fn() } },
+      { provide: DocumentTypesApi, useValue: { list: vi.fn().mockResolvedValue([]) } },
       {
         provide: DocumentsApi,
         useValue: { list: vi.fn().mockResolvedValue([]), viewUrl: vi.fn() },
@@ -38,21 +39,28 @@ function setup(canUpload = true) {
   return RouterTestingHarness.create();
 }
 
+// The first navigation of the file imports the shell and a page for the first time (cold, several seconds on a busy machine).
+vi.setConfig({ testTimeout: 20_000 });
+
 describe('routes', () => {
-  it('lazy loads the upload page', async () => {
+  it('has no upload page any more', async () => {
     const harness = await setup();
 
-    await harness.navigateByUrl('/upload');
-
-    expect(harness.routeNativeElement?.querySelector('[data-testid="drop-zone"]')).not.toBeNull();
+    await expect(harness.navigateByUrl('/upload')).rejects.toThrow(/Cannot match any routes/);
   });
 
-  it('sends a user who cannot upload from /upload to the home page', async () => {
-    const harness = await setup(false);
+  // The guards themselves are tested in auth.guard.spec.ts; here, which guard keeps which page (no page is loaded).
+  it('keeps the types list for editors and admins, its admin pages for admins, and new documents for editors and admins', () => {
+    const shell = routes.find((r) => r.children?.some((c) => c.path === 'document-types'));
+    const types = shell!.children!.find((r) => r.path === 'document-types')!;
+    const child = (path: string) => types.children!.find((r) => r.path === path)!;
 
-    await harness.navigateByUrl('/upload');
-
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(types.canMatch).toEqual([docTypesListGuard]);
+    expect(child('').canMatch).toBeUndefined();
+    expect(child('new').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/edit').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/form').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/documents/new').canMatch).toEqual([addDocumentsGuard]);
   });
 
   it('lazy loads the home page at the root, the page after login', async () => {
@@ -66,11 +74,9 @@ describe('routes', () => {
   it('renders pages inside the shell main landmark', async () => {
     const harness = await setup();
 
-    await harness.navigateByUrl('/upload');
+    await harness.navigateByUrl('/documents');
 
-    expect(
-      harness.routeNativeElement?.querySelector('main [data-testid="drop-zone"]'),
-    ).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('main section h2')).not.toBeNull();
   });
 
   it('lazy loads the documents list', async () => {

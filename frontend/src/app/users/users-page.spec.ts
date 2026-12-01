@@ -423,7 +423,7 @@ describe('UsersPage your own row', () => {
     firstName: 'Ana',
     lastName: 'García',
     language: 'en',
-    canUpload: false,
+    canAddDocuments: false,
     canManageDocTypes: false,
   };
 

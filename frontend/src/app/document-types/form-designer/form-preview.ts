@@ -1,22 +1,32 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { Component, computed, input, signal } from '@angular/core';
+import {
+  ReactiveFormsModule,
+  type AbstractControl,
+  type FormControl,
+  type FormGroup,
+} from '@angular/forms';
+import { MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
-import { FormDesignerStore } from './form-designer.store';
-import type { FormField, FormOption } from './form.model';
+import { NgTemplateOutlet } from '@angular/common';
+import { buildFillForm } from './fill-form';
+import type { FormDefinition, FormField, FormOption } from './form.model';
 
-/** The draft as someone filling it in will see it: read-only, not saved. */
+/**
+ * A form as someone filling it in sees it. Without `form` it is the designer's read-only preview; with one (from
+ * `buildFillForm`) the inputs write into it.
+ */
 @Component({
   selector: 'dms-form-preview',
   imports: [
-    MatButton,
     MatCheckbox,
+    MatError,
     MatFormField,
     MatIcon,
     MatIconButton,
@@ -29,20 +39,69 @@ import type { FormField, FormOption } from './form.model';
     MatSlideToggle,
     MatSuffix,
     MatTooltip,
+    NgTemplateOutlet,
+    ReactiveFormsModule,
   ],
   templateUrl: './form-preview.html',
 })
 export class FormPreview {
-  protected readonly store = inject(FormDesignerStore);
+  readonly definition = input.required<FormDefinition>();
+  readonly form = input<FormGroup<Record<string, AbstractControl>> | null>(null);
+
+  /** The preview draws from a disabled copy, so both modes share one template. */
+  protected readonly group = computed(() => {
+    const given = this.form();
+    if (given) return given;
+    const preview = buildFillForm(this.definition());
+    preview.disable();
+    return preview;
+  });
 
   private readonly chosenTab = signal<string | null>(null);
-  protected readonly tabs = computed(() => this.store.definition().tabs);
+  protected readonly tabs = computed(() => this.definition().tabs);
   protected readonly tab = computed(
     () => this.tabs().find((t) => t.id === this.chosenTab()) ?? this.tabs()[0],
   );
 
   protected show(tabId: string): void {
     this.chosenTab.set(tabId);
+  }
+
+  protected control(field: FormField): FormControl {
+    return this.group().controls[field.key!] as FormControl;
+  }
+
+  protected part(field: FormField, end: 'from' | 'to'): FormControl {
+    return this.group().controls[field.key!]!.get(end) as FormControl;
+  }
+
+  /** A problem to show: only once the user has been in the field (or pressed Save, which touches all). */
+  protected problem(field: FormField): 'required' | 'invalid' | null {
+    const c = this.group().controls[field.key!];
+    if (!c?.touched) return null;
+    if (c.hasError('required')) return 'required';
+    return c.hasError('invalid') ? 'invalid' : null;
+  }
+
+  /** Fields drawn without a mat-form-field show their problem below themselves. */
+  protected outsideFormField(field: FormField): boolean {
+    return ['boolean', 'radio', 'checkboxes', 'daterange'].includes(field.type);
+  }
+
+  protected tabHasProblems(tabId: string): boolean {
+    const tab = this.tabs().find((t) => t.id === tabId);
+    return !!tab?.fields.some((f) => f.key !== null && this.problem(f) !== null);
+  }
+
+  protected isChecked(field: FormField, value: string): boolean {
+    return ((this.control(field).value ?? []) as string[]).includes(value);
+  }
+
+  protected toggle(field: FormField, value: string, checked: boolean): void {
+    const c = this.control(field);
+    const now = ((c.value ?? []) as string[]).filter((v) => v !== value);
+    c.setValue(checked ? [...now, value] : now);
+    c.markAsTouched();
   }
 
   protected options(field: FormField): FormOption[] {
