@@ -24,7 +24,7 @@
           (input)="update(field, { label: $any($event.target).value })"
         />
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field subscriptSizing="dynamic" class="mb-4">
         <mat-label i18n>Key</mat-label>
         <input matInput readonly [value]="field.key" />
         <mat-hint i18n>Made from the label; never changes once published</mat-hint>
