@@ -175,7 +175,10 @@ export class DocumentEntryPage {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>('[aria-invalid="true"], .ng-invalid.ng-touched input')
+          .querySelector<HTMLElement>(
+            // The form directives mark the input itself; Material's aria-invalid may not be set yet.
+            'input.ng-invalid, textarea.ng-invalid, mat-select.ng-invalid, mat-radio-group.ng-invalid',
+          )
           ?.focus(),
       { injector: this.injector },
     );
