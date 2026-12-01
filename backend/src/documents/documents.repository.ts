@@ -85,6 +85,17 @@ export class DocumentsRepository {
     }
   }
 
+  /**
+   * Frees the hash of documents of the client whose file never arrived: their 15-minute upload link has expired, so the
+   * file cannot land any more, and the same file may be added again (the record stays, as "File not received").
+   */
+  async releaseStaleSha256(clientId: string, sha256: string): Promise<void> {
+    await this.pool.query(
+      "UPDATE documents SET sha256 = NULL, updated_at = now() WHERE client_id = $1 AND sha256 = $2 AND size_bytes IS NULL AND created_at < now() - interval '15 minutes'",
+      [clientId, sha256],
+    );
+  }
+
   /** The document of the client that already holds this file, if any. */
   async bySha256(
     clientId: string,

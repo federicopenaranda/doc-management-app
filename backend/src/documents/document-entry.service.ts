@@ -79,7 +79,10 @@ export class DocumentEntryService {
       });
     }
     const { file } = body;
-    if (file) await this.refuseDuplicate(access.clientId, file.sha256);
+    if (file) {
+      await this.documents.releaseStaleSha256(access.clientId, file.sha256);
+      await this.refuseDuplicate(access.clientId, file.sha256);
+    }
 
     const id = randomUUID();
     const storagePath = file

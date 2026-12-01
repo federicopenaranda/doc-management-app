@@ -235,3 +235,18 @@ describe('DocumentsRepository.bySha256', () => {
     expect(await repository.bySha256('c1', 'b'.repeat(64))).toBeNull();
   });
 });
+
+describe('DocumentsRepository.releaseStaleSha256', () => {
+  it('clears the hash of documents of the client whose file never arrived within the 15-minute upload link', async () => {
+    const { repository, query } = setup([]);
+
+    await repository.releaseStaleSha256('c1', 'e'.repeat(64));
+
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toMatch(/^UPDATE documents SET sha256 = NULL/);
+    expect(sql).toContain('client_id = $1 AND sha256 = $2');
+    expect(sql).toContain('size_bytes IS NULL');
+    expect(sql).toContain("created_at < now() - interval '15 minutes'");
+    expect(params).toEqual(['c1', 'e'.repeat(64)]);
+  });
+});

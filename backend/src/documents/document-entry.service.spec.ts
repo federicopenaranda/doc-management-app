@@ -71,6 +71,7 @@ function setup() {
   const documents = {
     create: vi.fn().mockResolvedValue(undefined),
     bySha256: vi.fn().mockResolvedValue(null),
+    releaseStaleSha256: vi.fn().mockResolvedValue(undefined),
   };
   const sign = vi.fn().mockResolvedValue('https://signed');
   const service = new DocumentEntryService(
@@ -255,6 +256,22 @@ describe('DocumentEntryService.create', () => {
     expect(documents.bySha256).toHaveBeenCalledWith('c1', SHA);
     expect(documents.create).not.toHaveBeenCalled();
     expect(sign).not.toHaveBeenCalled();
+  });
+
+  it('first frees the hash of an earlier save whose file never arrived (its upload link has expired), so the file can be added again', async () => {
+    const { service, documents } = setup();
+
+    await service.create(
+      'u1',
+      body({
+        file: { name: 'a.pdf', contentType: 'application/pdf', sha256: SHA },
+      }),
+    );
+
+    expect(documents.releaseStaleSha256).toHaveBeenCalledWith('c1', SHA);
+    expect(
+      documents.releaseStaleSha256.mock.invocationCallOrder[0],
+    ).toBeLessThan(documents.bySha256.mock.invocationCallOrder[0]!);
   });
 
   it('answers the same 409 when another save of the same file wins the race', async () => {
