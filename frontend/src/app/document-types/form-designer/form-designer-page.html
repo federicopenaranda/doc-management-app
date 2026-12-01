@@ -24,7 +24,7 @@
       }
       <div class="flex min-h-0 flex-1" cdkDropListGroup>
         @if (preview()) {
-          <dms-form-preview class="flex min-w-0 flex-1" />
+          <dms-form-preview class="flex min-w-0 flex-1" [definition]="store.definition()" />
         } @else {
           <dms-form-canvas class="flex min-w-0 flex-1" />
         }

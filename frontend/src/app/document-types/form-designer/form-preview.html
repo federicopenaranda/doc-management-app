@@ -8,13 +8,22 @@
       <button
         type="button"
         role="tab"
-        class="px-3 py-1 text-sm"
+        class="flex items-center gap-1 px-3 py-1 text-sm"
         [class.font-medium]="t.id === tab().id"
         [class.border-b-2]="t.id === tab().id"
         [attr.aria-selected]="t.id === tab().id"
         (click)="show(t.id)"
       >
         {{ t.label }}
+        @if (tabHasProblems(t.id)) {
+          <mat-icon
+            class="text-(--mat-sys-error)"
+            fontIcon="error"
+            role="img"
+            i18n-aria-label
+            aria-label="Has errors"
+          />
+        }
       </button>
     }
   </div>
@@ -28,7 +37,7 @@
               <h3 class="mt-2 mb-1 text-base font-medium">{{ field.settings['text'] }}</h3>
             }
             @case ('boolean') {
-              <mat-slide-toggle disabled [checked]="field.default === true">
+              <mat-slide-toggle [formControl]="control(field)" [required]="field.required">
                 {{ field.label }}
                 @if (field.required) {
                   <span aria-hidden="true"> *</span>
@@ -38,26 +47,31 @@
             @case ('select') {
               <mat-form-field class="w-full">
                 <mat-label>{{ field.label }}</mat-label>
-                <mat-select disabled [required]="field.required" [value]="field.default">
+                <mat-select [formControl]="control(field)" [required]="field.required">
                   @for (o of options(field); track o.value) {
                     <mat-option [value]="o.value">{{ o.label }}</mat-option>
                   }
                 </mat-select>
+                @if (problem(field)) {
+                  <mat-error
+                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+                  /></mat-error>
+                }
               </mat-form-field>
             }
             @case ('multiselect') {
               <mat-form-field class="w-full">
                 <mat-label>{{ field.label }}</mat-label>
-                <mat-select
-                  disabled
-                  multiple
-                  [required]="field.required"
-                  [value]="field.default ?? []"
-                >
+                <mat-select multiple [formControl]="control(field)" [required]="field.required">
                   @for (o of options(field); track o.value) {
                     <mat-option [value]="o.value">{{ o.label }}</mat-option>
                   }
                 </mat-select>
+                @if (problem(field)) {
+                  <mat-error
+                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+                  /></mat-error>
+                }
               </mat-form-field>
             }
             @case ('radio') {
@@ -68,7 +82,7 @@
                     <span aria-hidden="true"> *</span>
                   }
                 </legend>
-                <mat-radio-group disabled [value]="field.default" class="flex flex-col">
+                <mat-radio-group [formControl]="control(field)" class="flex flex-col">
                   @for (o of options(field); track o.value) {
                     <mat-radio-button [value]="o.value">{{ o.label }}</mat-radio-button>
                   }
@@ -84,14 +98,30 @@
                   }
                 </legend>
                 @for (o of options(field); track o.value) {
-                  <mat-checkbox disabled class="block">{{ o.label }}</mat-checkbox>
+                  <mat-checkbox
+                    class="block"
+                    [disabled]="control(field).disabled"
+                    [checked]="isChecked(field, o.value)"
+                    (change)="toggle(field, o.value, $event.checked)"
+                    >{{ o.label }}</mat-checkbox
+                  >
                 }
               </fieldset>
             }
             @case ('textarea') {
               <mat-form-field class="w-full">
                 <mat-label>{{ field.label }}</mat-label>
-                <textarea matInput disabled rows="3" [required]="field.required"></textarea>
+                <textarea
+                  matInput
+                  rows="3"
+                  [formControl]="control(field)"
+                  [required]="field.required"
+                ></textarea>
+                @if (problem(field)) {
+                  <mat-error
+                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+                  /></mat-error>
+                }
               </mat-form-field>
             }
             @case ('daterange') {
@@ -105,36 +135,45 @@
                 <div class="flex gap-2">
                   <mat-form-field class="flex-1">
                     <mat-label i18n>From</mat-label>
-                    <input matInput type="date" disabled />
+                    <input matInput type="date" [formControl]="part(field, 'from')" />
                   </mat-form-field>
                   <mat-form-field class="flex-1">
                     <mat-label i18n>To</mat-label>
-                    <input matInput type="date" disabled />
+                    <input matInput type="date" [formControl]="part(field, 'to')" />
                   </mat-form-field>
                 </div>
               </fieldset>
             }
             @case ('file') {
-              <p class="mb-1 text-sm">
-                {{ field.label }}
-                @if (field.required) {
-                  <span aria-hidden="true"> *</span>
-                }
+              <p class="mb-3 text-sm">
+                {{ field.label }}:
+                <span class="text-(--mat-sys-on-surface-variant)" i18n>Not available yet</span>
               </p>
-              <button matButton="outlined" type="button" disabled class="mb-3">
-                <mat-icon aria-hidden="true" fontIcon="attach_file" />
-                <ng-container i18n>Attach files</ng-container>
-              </button>
             }
             @default {
               <mat-form-field class="w-full">
                 <mat-label>{{ field.label }}</mat-label>
-                <input matInput disabled [type]="inputType(field)" [required]="field.required" />
+                <input
+                  matInput
+                  [type]="inputType(field)"
+                  [formControl]="control(field)"
+                  [required]="field.required"
+                />
                 @if (field.type === 'money' && field.settings['currency']) {
                   <span matTextSuffix>{{ field.settings['currency'] }}</span>
                 }
+                @if (problem(field)) {
+                  <mat-error
+                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+                  /></mat-error>
+                }
               </mat-form-field>
             }
+          }
+          @if (problem(field) && outsideFormField(field)) {
+            <p role="alert" class="mb-2 text-xs text-(--mat-sys-error)">
+              <ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }" />
+            </p>
           }
         </div>
         @if (field.helpText) {
@@ -152,3 +191,11 @@
     }
   </div>
 </section>
+
+<ng-template #problemText let-field>
+  @if (problem(field) === 'required') {
+    <ng-container i18n="@@fill.required">This field is required</ng-container>
+  } @else {
+    <ng-container i18n="@@fill.invalid">This value is not valid for this field</ng-container>
+  }
+</ng-template>
