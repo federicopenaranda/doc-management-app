@@ -1,6 +1,4 @@
 import {
-  docFolder,
-  originalKey,
   parseOriginal,
   processedKey,
   docFolderForId,
@@ -8,36 +6,14 @@ import {
 } from './document-key.js';
 
 describe('object keys of a client', () => {
-  const folder = 'acme-corp-20261103-3f9a1c2b';
-
-  it('puts an original under originals/<client>/<doc folder>/<file name>', () => {
-    expect(originalKey(folder, 'Report Q3.pdf')).toMatch(
-      /^originals\/acme-corp-20261103-3f9a1c2b\/report-q3-[0-9a-f]{8}\/Report Q3\.pdf$/,
-    );
-  });
-
-  it('gives the same key for the same client and file name', () => {
-    expect(originalKey(folder, 'a.pdf')).toBe(originalKey(folder, 'a.pdf'));
-  });
-
-  it('gives another doc folder to the same file name in another client', () => {
-    expect(docFolder(folder, 'a.pdf')).not.toBe(
-      docFolder('other-20261103-aaaaaaaa', 'a.pdf'),
-    );
-  });
-
   it.each(['日本語.pdf', '###.pdf'])(
-    'falls back to "document-<hash>" for the unusable name "%s"',
+    'falls back to "document-<id8>" for the unusable name "%s"',
     (name) => {
-      expect(docFolder(folder, name)).toMatch(/^document-[0-9a-f]{8}$/);
+      expect(docFolderForId(name, '1234abcd-0000-4000-8000-000000000000')).toBe(
+        'document-1234abcd',
+      );
     },
   );
-
-  it('maps an original to the processed document with the same doc folder', () => {
-    expect(processedKey(originalKey(folder, 'Report Q3.pdf'))).toBe(
-      `processed/${folder}/${docFolder(folder, 'Report Q3.pdf')}/document.md`,
-    );
-  });
 
   it.each([
     'processed/a/b/document.md',

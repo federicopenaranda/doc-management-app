@@ -71,30 +71,69 @@ describe('DocumentsRepository.landed', () => {
 });
 
 describe('DocumentsRepository.listForClient', () => {
-  it('lists the documents of one client, newest first, with the size as a number', async () => {
-    const created = new Date('2026-11-20T12:00:00Z');
-    const { repository, query } = setup([
+  const created = new Date('2026-11-20T12:00:00Z');
+  const row = {
+    id: 'd1',
+    type_name: 'Invoice',
+    original_name: 'Report.pdf',
+    size_bytes: '1234',
+    created_by_name: 'Ana García',
+    created_at: created,
+  };
+
+  it('lists the documents of one client, newest first, with type, file, size as a number and creator', async () => {
+    const { repository, query } = setup([row]);
+
+    expect(await repository.listForClient('c1')).toEqual([
       {
         id: 'd1',
-        original_name: 'Report.pdf',
-        size_bytes: '1234',
-        created_at: created,
+        typeName: 'Invoice',
+        name: 'Report.pdf',
+        sizeBytes: 1234,
+        createdByName: 'Ana García',
+        createdAt: created,
+      },
+    ]);
+
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('WHERE d.client_id = $1');
+    expect(sql).toContain('ORDER BY d.created_at DESC');
+    expect(sql).toContain(
+      'LEFT JOIN client_doc_type t ON t.id = d.client_doc_type_id',
+    );
+    // Documents uploaded before this have no creator: their uploader is shown instead.
+    expect(sql).toContain(
+      'LEFT JOIN users c ON c.id = coalesce(d.created_by, d.uploaded_by)',
+    );
+    expect(params).toEqual(['c1']);
+  });
+
+  it('keeps nulls for a document with no type, no file, or a file not received yet', async () => {
+    const { repository } = setup([
+      {
+        ...row,
+        type_name: null,
+        original_name: null,
+        size_bytes: null,
+        created_by_name: null,
       },
     ]);
 
     expect(await repository.listForClient('c1')).toEqual([
-      { id: 'd1', name: 'Report.pdf', sizeBytes: 1234, createdAt: created },
+      {
+        id: 'd1',
+        typeName: null,
+        name: null,
+        sizeBytes: null,
+        createdByName: null,
+        createdAt: created,
+      },
     ]);
-
-    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain('WHERE client_id = $1');
-    expect(sql).toContain('ORDER BY created_at DESC');
-    expect(params).toEqual(['c1']);
   });
 });
 
 describe('DocumentsRepository.pathOf', () => {
-  it('gives the storage path of a document, only when it belongs to that client', async () => {
+  it('gives the storage path of a document, only when it belongs to that client and its file has landed', async () => {
     const { repository, query } = setup([
       { storage_path: 'originals/a/b/c.pdf' },
     ]);
@@ -103,6 +142,7 @@ describe('DocumentsRepository.pathOf', () => {
 
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('WHERE id = $1 AND client_id = $2');
+    expect(sql).toContain('size_bytes IS NOT NULL');
     expect(params).toEqual(['d1', 'c1']);
   });
 

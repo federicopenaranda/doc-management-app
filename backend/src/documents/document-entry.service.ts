@@ -17,7 +17,7 @@ import {
 } from '../document-types/forms/form-definition.js';
 import { FormsRepository } from '../document-types/forms/forms.repository.js';
 import type { UrlSigner } from '../uploads/upload.model.js';
-import { NOW } from '../uploads/uploads.service.js';
+import { NOW } from '../uploads/now.js';
 import { URL_SIGNER } from '../uploads/url-signer.js';
 import type { EntryBody } from './document-entry.schema.js';
 import type { CreatedDocument, NewDocumentForm } from './document.model.js';

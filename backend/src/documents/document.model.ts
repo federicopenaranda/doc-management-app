@@ -14,8 +14,13 @@ export interface DocumentEvent {
 /** One row of the list of documents of a client. */
 export interface DocumentSummary {
   id: string;
-  name: string;
-  sizeBytes: number;
+  /** Null for files uploaded before documents had types. */
+  typeName: string | null;
+  /** The file name; null when the document has no digital document. */
+  name: string | null;
+  /** Null while the file has not landed (or when there is no file). */
+  sizeBytes: number | null;
+  createdByName: string | null;
   createdAt: Date;
 }
 

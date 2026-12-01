@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 const MAX_SLUG = 60;
 
 function slugOf(objectName: string): string {
@@ -14,20 +12,6 @@ function slugOf(objectName: string): string {
     .slice(0, MAX_SLUG)
     .replace(/-+$/, '');
   return slug || 'document';
-}
-
-/** Folder of one document inside its client's folder: `<file name slug>-<hash>`, the same for the original and the processed copy. */
-export function docFolder(storageFolder: string, fileName: string): string {
-  const hash = createHash('sha256')
-    .update(`${storageFolder}\n${fileName}`)
-    .digest('hex')
-    .slice(0, 8);
-  return `${slugOf(fileName)}-${hash}`;
-}
-
-/** Where an upload lands: `originals/<client folder>/<doc folder>/<file name>`. */
-export function originalKey(storageFolder: string, fileName: string): string {
-  return `originals/${storageFolder}/${docFolder(storageFolder, fileName)}/${fileName}`;
 }
 
 /** Folder of a document saved before its file arrives: `<file name slug>-<first 8 hex of the document id>`. */

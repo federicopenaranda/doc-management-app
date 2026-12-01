@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
+import { personName } from '../document-types/person-name.js';
 import type {
   DocumentSummary,
   LandedFile,
@@ -103,30 +104,34 @@ export class DocumentsRepository {
       : null;
   }
 
-  /** The documents of one client, newest first. */
+  /** The documents of one client, newest first. Old uploads have no creator: their uploader is shown instead. */
   async listForClient(clientId: string): Promise<DocumentSummary[]> {
     const { rows } = await this.pool.query<{
       id: string;
-      original_name: string;
-      size_bytes: string;
+      type_name: string | null;
+      original_name: string | null;
+      size_bytes: string | null;
+      created_by_name: string | null;
       created_at: Date;
     }>(
-      'SELECT id, original_name, size_bytes, created_at FROM documents WHERE client_id = $1 ORDER BY created_at DESC, id',
+      `SELECT d.id, t.name AS type_name, d.original_name, d.size_bytes, ${personName('c')} AS created_by_name, d.created_at FROM documents d LEFT JOIN client_doc_type t ON t.id = d.client_doc_type_id LEFT JOIN users c ON c.id = coalesce(d.created_by, d.uploaded_by) WHERE d.client_id = $1 ORDER BY d.created_at DESC, d.id`,
       [clientId],
     );
     return rows.map((row) => ({
       id: row.id,
+      typeName: row.type_name,
       name: row.original_name,
-      // bigint arrives as text; a file is far below 2^53 bytes.
-      sizeBytes: Number(row.size_bytes),
+      // bigint arrives as text; a file is far below 2^53 bytes. Null until the file has landed.
+      sizeBytes: row.size_bytes === null ? null : Number(row.size_bytes),
+      createdByName: row.created_by_name,
       createdAt: row.created_at,
     }));
   }
 
-  /** Where the file is in the bucket, only for a document of that client; null otherwise. */
+  /** Where the file is in the bucket, only for a document of that client whose file has landed; null otherwise. */
   async pathOf(id: string, clientId: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ storage_path: string }>(
-      'SELECT storage_path FROM documents WHERE id = $1 AND client_id = $2',
+      'SELECT storage_path FROM documents WHERE id = $1 AND client_id = $2 AND size_bytes IS NOT NULL',
       [id, clientId],
     );
     return rows[0]?.storage_path ?? null;
