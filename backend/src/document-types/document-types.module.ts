@@ -4,10 +4,18 @@ import { DatabaseModule } from '../database/database.module.js';
 import { DocumentTypesController } from './document-types.controller.js';
 import { DocumentTypesRepository } from './document-types.repository.js';
 import { DocumentTypesService } from './document-types.service.js';
+import { FormsController } from './forms/forms.controller.js';
+import { FormsRepository } from './forms/forms.repository.js';
+import { FormsService } from './forms/forms.service.js';
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [DocumentTypesController],
-  providers: [DocumentTypesService, DocumentTypesRepository],
+  controllers: [DocumentTypesController, FormsController],
+  providers: [
+    DocumentTypesService,
+    DocumentTypesRepository,
+    FormsService,
+    FormsRepository,
+  ],
 })
 export class DocumentTypesModule {}

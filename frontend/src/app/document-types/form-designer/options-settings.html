@@ -1,0 +1,73 @@
+<fieldset class="mb-2">
+  <legend class="mb-1 text-sm font-medium" i18n>Options</legend>
+  @for (
+    option of options();
+    track option.value;
+    let i = $index;
+    let first = $first;
+    let last = $last
+  ) {
+    <div class="flex items-center">
+      <input
+        class="min-w-0 flex-1 rounded border border-(--mat-sys-outline-variant) px-2 py-1 text-sm"
+        [attr.aria-label]="option.label || option.value"
+        [value]="option.label"
+        (input)="rename(i, $event)"
+      />
+      <button
+        matIconButton
+        type="button"
+        [disabled]="first"
+        [attr.aria-label]="moveLabel(option, true)"
+        (click)="move(i, -1)"
+      >
+        <mat-icon fontIcon="arrow_upward" />
+      </button>
+      <button
+        matIconButton
+        type="button"
+        [disabled]="last"
+        [attr.aria-label]="moveLabel(option, false)"
+        (click)="move(i, 1)"
+      >
+        <mat-icon fontIcon="arrow_downward" />
+      </button>
+      <button
+        matIconButton
+        type="button"
+        [attr.aria-label]="removeLabel(option)"
+        (click)="remove(i)"
+      >
+        <mat-icon fontIcon="close" />
+      </button>
+    </div>
+  }
+  <button matButton type="button" (click)="add()">
+    <mat-icon aria-hidden="true" fontIcon="add" />
+    <ng-container i18n>Add option</ng-container>
+  </button>
+</fieldset>
+@if (multiple()) {
+  <div class="flex gap-2">
+    <mat-form-field class="flex-1">
+      <mat-label i18n>Min selected</mat-label>
+      <input
+        matInput
+        type="number"
+        min="0"
+        [value]="setting('minSelected') ?? ''"
+        (input)="set({ minSelected: clamp($event) })"
+      />
+    </mat-form-field>
+    <mat-form-field class="flex-1">
+      <mat-label i18n>Max selected</mat-label>
+      <input
+        matInput
+        type="number"
+        min="0"
+        [value]="setting('maxSelected') ?? ''"
+        (input)="set({ maxSelected: clamp($event) })"
+      />
+    </mat-form-field>
+  </div>
+}

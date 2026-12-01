@@ -391,6 +391,51 @@ describe('bootstrapStatements', () => {
     });
   });
 
+  describe('client_doc_type_form', () => {
+    const forms = sql.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS client_doc_type_form'),
+    );
+
+    it('creates one row per version of a type, the definition as jsonb, draft rows without a version', () => {
+      expect(forms).toMatch(/id uuid PRIMARY KEY DEFAULT gen_random_uuid\(\)/);
+      expect(forms).toMatch(
+        /client_doc_type_id uuid NOT NULL REFERENCES client_doc_type\(id\)/,
+      );
+      expect(forms).toMatch(/version int,/);
+      expect(forms).toMatch(
+        /status text NOT NULL CHECK \(status IN \('draft', 'published'\)\)/,
+      );
+      expect(forms).toMatch(/definition jsonb NOT NULL/);
+      expect(forms).toMatch(/published_by uuid REFERENCES users\(id\)/);
+      expect(forms).toMatch(/published_at timestamptz/);
+      expect(forms).toMatch(
+        /CHECK \(\(status = 'draft'\) = \(version IS NULL\)\)/,
+      );
+    });
+
+    it('allows one draft per type and one row per version number', () => {
+      expect(sql).toContain(
+        "CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_draft_key ON client_doc_type_form (client_doc_type_id) WHERE status = 'draft'",
+      );
+      expect(sql).toContain(
+        'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_version_key ON client_doc_type_form (client_doc_type_id, version) WHERE version IS NOT NULL',
+      );
+    });
+
+    it('comes after client_doc_type, and the backend may read, add and update but never delete', () => {
+      const types = sql.findIndex((s) =>
+        s.includes('CREATE TABLE IF NOT EXISTS client_doc_type ('),
+      );
+      expect(sql.indexOf(forms)).toBeGreaterThan(types);
+      expect(sql).toContain(
+        `GRANT SELECT, INSERT, UPDATE ON client_doc_type_form TO "${iamUser}"`,
+      );
+      expect(
+        sql.some((s) => /DELETE/.test(s) && s.includes('client_doc_type_form')),
+      ).toBe(false);
+    });
+  });
+
   it('refuses a user name with a quote or a semicolon', () => {
     expect(() => bootstrapStatements('x";DROP TABLE prueba;--')).toThrow(
       'DB user',

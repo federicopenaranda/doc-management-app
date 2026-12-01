@@ -1,0 +1,47 @@
+<header
+  class="flex flex-wrap items-center gap-3 border-b border-(--mat-sys-outline-variant) bg-(--mat-sys-surface-container) px-4 py-2"
+>
+  <a
+    matButton
+    routerLink="/document-types"
+    class="shrink-0"
+    i18n-aria-label
+    aria-label="Back to document types"
+  >
+    <mat-icon aria-hidden="true" fontIcon="arrow_back" />
+  </a>
+  <h2 class="text-lg font-medium"><ng-container i18n>Form:</ng-container> {{ typeName() }}</h2>
+  <span class="rounded-full bg-(--mat-sys-secondary-container) px-2 py-0.5 text-xs">{{
+    status()
+  }}</span>
+
+  <span role="status" class="text-sm text-(--mat-sys-on-surface-variant)">{{ saveText() }}</span>
+  @if (store.saveState() === 'conflict') {
+    <p role="alert" class="flex items-center gap-2 text-sm text-red-800">
+      <ng-container i18n>This form was changed elsewhere.</ng-container>
+      <button matButton type="button" (click)="reload.emit()" i18n>Reload</button>
+    </p>
+  }
+
+  <span class="flex-1"></span>
+  @if (problemText(); as text) {
+    <span class="text-sm text-red-800">{{ text }}</span>
+  }
+  <button matButton type="button" [attr.aria-pressed]="preview()" (click)="preview.set(!preview())">
+    <mat-icon aria-hidden="true" fontIcon="visibility" />
+    <ng-container i18n>Preview</ng-container>
+  </button>
+  <button
+    matButton="filled"
+    type="button"
+    [disabled]="
+      store.problems().length > 0 ||
+      store.saveState() === 'conflict' ||
+      (!store.hasDraft() && store.saveState() === 'saved')
+    "
+    (click)="publish.emit()"
+    i18n
+  >
+    Publish
+  </button>
+</header>

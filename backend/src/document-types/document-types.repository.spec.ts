@@ -163,4 +163,16 @@ describe('DocumentTypesRepository', () => {
     const missing = setup([]);
     expect(await missing.repository.archive('c1', 't9', 'u1')).toBe(false);
   });
+
+  it('exists() is true only for a type of the client that is not archived', async () => {
+    const { repository, query } = setup([{ id: 't1' }]);
+
+    expect(await repository.exists('c1', 't1')).toBe(true);
+    const [sql, params] = call(query);
+    expect(sql).toContain(
+      'WHERE id = $2 AND client_id = $1 AND archived_at IS NULL',
+    );
+    expect(params).toEqual(['c1', 't1']);
+    expect(await setup([]).repository.exists('c1', 't9')).toBe(false);
+  });
 });

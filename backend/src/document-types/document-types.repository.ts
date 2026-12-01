@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
+import { personName } from './person-name.js';
 import type {
   DocumentType,
   DocumentTypeInput,
@@ -17,9 +18,6 @@ interface DocumentTypeRow {
   created_by_name: string | null;
   updated_by_name: string | null;
 }
-
-const personName = (alias: string) =>
-  `coalesce(nullif(trim(${alias}.first_name || ' ' || ${alias}.last_name), ''), ${alias}.email)`;
 
 /** The columns of a type plus the names of who created and last changed it, read from `source` aliased as t. */
 const selectFrom = (source: string) =>
@@ -110,6 +108,15 @@ export class DocumentTypesRepository {
       [clientId, id, enabled, by],
     );
     return rows[0] ? toDocumentType(rows[0]) : null;
+  }
+
+  /** True for a type of the client that is not archived. */
+  async exists(clientId: string, id: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      'SELECT id FROM client_doc_type WHERE id = $2 AND client_id = $1 AND archived_at IS NULL',
+      [clientId, id],
+    );
+    return rows.length > 0;
   }
 
   /** Archived, never deleted: the row and its history stay. False when there is no such type. */

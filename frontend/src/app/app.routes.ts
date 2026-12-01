@@ -43,6 +43,13 @@ export const routes: Routes = [
               ),
           },
           {
+            path: ':id/form',
+            loadComponent: () =>
+              import('./document-types/form-designer/form-designer-page').then(
+                (m) => m.FormDesignerPage,
+              ),
+          },
+          {
             path: ':id/edit',
             loadComponent: () =>
               import('./document-types/document-type-form-page').then(

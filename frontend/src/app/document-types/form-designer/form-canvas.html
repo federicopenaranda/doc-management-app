@@ -1,0 +1,149 @@
+<section
+  i18n-aria-label
+  aria-label="Form canvas"
+  class="flex min-w-0 flex-1 flex-col overflow-y-auto bg-(--mat-sys-surface-container-lowest) p-4"
+>
+  <div
+    role="tablist"
+    class="mb-3 flex flex-wrap items-end gap-1 border-b border-(--mat-sys-outline-variant)"
+  >
+    @for (tab of tabs(); track tab.id; let first = $first; let last = $last) {
+      <div
+        cdkDropList
+        cdkDropListSortingDisabled
+        (cdkDropListDropped)="onDropOnTab(tab, $event)"
+        class="flex items-center rounded-t border border-b-0 border-(--mat-sys-outline-variant)"
+        [class.bg-(--mat-sys-surface)]="tab.id === currentTab().id"
+      >
+        @if (editingTabId() === tab.id) {
+          <input
+            #name
+            class="w-32 px-2 py-1 text-sm"
+            i18n-aria-label
+            aria-label="Tab name"
+            [value]="tab.label"
+            (keydown.enter)="finishRename(tab, name.value)"
+            (keydown.escape)="editingTabId.set(null)"
+            (blur)="finishRename(tab, name.value)"
+          />
+        } @else {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="tab.id === currentTab().id"
+            class="px-3 py-1 text-sm"
+            [class.font-medium]="tab.id === currentTab().id"
+            (click)="store.currentTabId.set(tab.id)"
+          >
+            {{ tab.label || '—' }}
+          </button>
+        }
+        <button
+          matIconButton
+          type="button"
+          class="!size-7 !p-0.5"
+          [matMenuTriggerFor]="tabMenu"
+          [attr.aria-label]="tabMenuLabel(tab)"
+        >
+          <mat-icon class="!text-lg" fontIcon="more_vert" />
+        </button>
+        <mat-menu #tabMenu="matMenu">
+          <button mat-menu-item type="button" (click)="editingTabId.set(tab.id)" i18n>
+            Rename
+          </button>
+          <button mat-menu-item type="button" [disabled]="first" (click)="moveTab(tab, -1)" i18n>
+            Move left
+          </button>
+          <button mat-menu-item type="button" [disabled]="last" (click)="moveTab(tab, 1)" i18n>
+            Move right
+          </button>
+          <button
+            mat-menu-item
+            type="button"
+            [disabled]="tabs().length === 1"
+            (click)="removeTab(tab)"
+            i18n
+          >
+            Remove tab
+          </button>
+        </mat-menu>
+      </div>
+    }
+    <button
+      type="button"
+      class="px-3 py-1 text-sm text-(--mat-sys-primary)"
+      (click)="addTab()"
+      i18n
+    >
+      + Tab
+    </button>
+  </div>
+
+  <div cdkDropList (cdkDropListDropped)="onDrop($event)" class="flex min-h-40 flex-col gap-2">
+    @for (field of currentTab().fields; track field.id; let first = $first; let last = $last) {
+      <div
+        cdkDrag
+        [cdkDragData]="field.id"
+        data-testid="field-card"
+        class="flex items-center gap-2 rounded border bg-(--mat-sys-surface) px-3 py-2"
+        [class.border-(--mat-sys-primary)]="store.selectedFieldId() === field.id"
+        [class.border-2]="store.selectedFieldId() === field.id"
+        [class.border-(--mat-sys-outline-variant)]="store.selectedFieldId() !== field.id"
+      >
+        <mat-icon
+          class="cursor-grab text-(--mat-sys-on-surface-variant)"
+          aria-hidden="true"
+          fontIcon="drag_indicator"
+        />
+        <button
+          type="button"
+          class="flex flex-1 items-center gap-2 text-left"
+          [attr.aria-pressed]="store.selectedFieldId() === field.id"
+          (click)="store.select(field.id)"
+        >
+          <span [class.font-medium]="field.type === 'heading'">
+            {{ label(field) || '—' }}
+            @if (field.required) {
+              <span aria-hidden="true"> *</span>
+            }
+          </span>
+          <span class="text-xs text-(--mat-sys-on-surface-variant)">{{
+            typeInfo(field.type).label
+          }}</span>
+          @if (problemFields().has(field.id)) {
+            <mat-icon
+              class="!text-lg text-red-800"
+              i18n-aria-label
+              aria-label="Has problems"
+              fontIcon="error"
+            />
+          }
+        </button>
+        <button
+          matIconButton
+          type="button"
+          [disabled]="first"
+          [attr.aria-label]="moveLabel(field, true)"
+          (click)="move(field, -1)"
+        >
+          <mat-icon fontIcon="arrow_upward" />
+        </button>
+        <button
+          matIconButton
+          type="button"
+          [disabled]="last"
+          [attr.aria-label]="moveLabel(field, false)"
+          (click)="move(field, 1)"
+        >
+          <mat-icon fontIcon="arrow_downward" />
+        </button>
+      </div>
+    }
+    <p
+      class="rounded border-2 border-dashed border-(--mat-sys-outline-variant) p-4 text-center text-sm text-(--mat-sys-on-surface-variant)"
+      i18n
+    >
+      Drop a field here
+    </p>
+  </div>
+</section>

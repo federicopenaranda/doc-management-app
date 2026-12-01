@@ -83,6 +83,15 @@ describe('DocumentTypesPage', () => {
     expect(rows[2].textContent).toContain('—');
   });
 
+  it('has a "Design form" link per row', async () => {
+    await setup(async () => [invoice]);
+    await screen.findByRole('table');
+
+    expect(screen.getByRole('link', { name: 'Design form for Invoice' }).getAttribute('href')).toBe(
+      '/document-types/t1/form',
+    );
+  });
+
   it('disables and enables a type, updating its row', async () => {
     const { api } = await setup(async () => [invoice]);
     await screen.findByRole('table');

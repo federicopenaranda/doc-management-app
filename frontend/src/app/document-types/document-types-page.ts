@@ -90,6 +90,10 @@ export class DocumentTypesPage {
     return $localize`:@@document-types.edit-aria:Edit ${type.name}:name:`;
   }
 
+  protected designLabel(type: DocumentType): string {
+    return $localize`:@@document-types.design-aria:Design form for ${type.name}:name:`;
+  }
+
   protected toggleLabel(type: DocumentType): string {
     return type.enabled
       ? $localize`:@@document-types.disable-aria:Disable ${type.name}:name:`
