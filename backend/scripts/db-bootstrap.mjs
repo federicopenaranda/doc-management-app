@@ -170,6 +170,19 @@ export function bootstrapStatements(iamUser) {
     "CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_draft_key ON client_doc_type_form (client_doc_type_id) WHERE status = 'draft'",
     'CREATE UNIQUE INDEX IF NOT EXISTS client_doc_type_form_version_key ON client_doc_type_form (client_doc_type_id, version) WHERE version IS NOT NULL',
     `GRANT SELECT, INSERT, UPDATE ON client_doc_type_form TO ${quoteIdent(iamUser)}`,
+    // A document is a record filled in from its type's published form; the file ("digital document") is optional.
+    'ALTER TABLE documents ADD COLUMN IF NOT EXISTS client_doc_type_id uuid REFERENCES client_doc_type(id)',
+    'ALTER TABLE documents ADD COLUMN IF NOT EXISTS client_doc_type_form_id uuid REFERENCES client_doc_type_form(id)',
+    `ALTER TABLE documents ADD COLUMN IF NOT EXISTS "values" jsonb NOT NULL DEFAULT '{}'`,
+    'ALTER TABLE documents ADD COLUMN IF NOT EXISTS sha256 text',
+    'ALTER TABLE documents ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id)',
+    'ALTER TABLE documents ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES users(id)',
+    'ALTER TABLE documents ALTER COLUMN storage_path DROP NOT NULL',
+    'ALTER TABLE documents ALTER COLUMN original_name DROP NOT NULL',
+    'ALTER TABLE documents ALTER COLUMN size_bytes DROP NOT NULL',
+    'ALTER TABLE documents ALTER COLUMN uploaded_by DROP NOT NULL',
+    // The same file is stored once per client (duplicates are refused before the upload).
+    'CREATE UNIQUE INDEX IF NOT EXISTS documents_client_sha256_key ON documents (client_id, sha256) WHERE sha256 IS NOT NULL',
     `INSERT INTO prueba (mensaje) SELECT 'hola desde db:bootstrap' WHERE NOT EXISTS (SELECT 1 FROM prueba)`,
   ];
 }
