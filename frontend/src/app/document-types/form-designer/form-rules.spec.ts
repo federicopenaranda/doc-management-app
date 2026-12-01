@@ -1,4 +1,12 @@
-import { keyFromLabel, newField, publishProblems, valueIsValid } from './form-rules';
+import {
+  cleanValues,
+  isMissing,
+  keyFromLabel,
+  newField,
+  publishProblems,
+  valueIsValid,
+  valueProblems,
+} from './form-rules';
 import type { FieldType, FormDefinition, FormField } from './form.model';
 
 // Copied from backend/src/document-types/forms/form-definition.spec.ts: keep both lists equal.
@@ -245,5 +253,95 @@ describe('newField', () => {
 
   it('gives every new field a different id', () => {
     expect(newField('text', new Set(), 'A').id).not.toBe(newField('text', new Set(), 'A').id);
+  });
+});
+
+// ---- Filling in: the same cases are in both specs (backend form-definition.spec.ts, frontend form-rules.spec.ts). ----
+
+describe('isMissing', () => {
+  it.each([[null], [undefined], [''], ['  '], [[]]])('%j is missing', (v) => {
+    expect(isMissing(v)).toBe(true);
+  });
+
+  it.each([[false], [0], ['a'], [['x']], [{ from: '2026-01-01' }]])('%j is a value', (v) => {
+    expect(isMissing(v)).toBe(false);
+  });
+});
+
+describe('valueProblems', () => {
+  it('a required text left empty is required', () => {
+    const f = field('text', { required: true });
+
+    expect(valueProblems(form(f), { [f.key!]: '' })).toEqual([
+      { fieldKey: f.key, code: 'required' },
+    ]);
+  });
+
+  it('a required boolean answered No is fine', () => {
+    const f = field('boolean', { required: true });
+
+    expect(valueProblems(form(f), { [f.key!]: false })).toEqual([]);
+  });
+
+  it('a required multiselect with nothing chosen is required', () => {
+    const f = field('multiselect', { required: true });
+
+    expect(valueProblems(form(f), { [f.key!]: [] })).toEqual([
+      { fieldKey: f.key, code: 'required' },
+    ]);
+  });
+
+  it('a date range with only one end is invalid', () => {
+    const f = field('daterange');
+
+    expect(valueProblems(form(f), { [f.key!]: { from: '2026-01-02' } })).toEqual([
+      { fieldKey: f.key, code: 'invalid' },
+    ]);
+  });
+
+  it('a text over its max length and an unknown option are invalid', () => {
+    const t = field('text', { settings: { maxLength: 3 } });
+    const s = field('select');
+
+    expect(valueProblems(form(t, s), { [t.key!]: 'abcd', [s.key!]: 'zz' })).toEqual([
+      { fieldKey: t.key, code: 'invalid' },
+      { fieldKey: s.key, code: 'invalid' },
+    ]);
+  });
+
+  it('a key the form does not have is unknown', () => {
+    expect(valueProblems(form(field('text')), { old_key: 'x' })).toEqual([
+      { fieldKey: 'old_key', code: 'unknown-key' },
+    ]);
+  });
+
+  it('a value for a file field is not fillable', () => {
+    const f = field('file');
+
+    expect(valueProblems(form(f), { [f.key!]: 'x' })).toEqual([
+      { fieldKey: f.key, code: 'not-fillable' },
+    ]);
+  });
+
+  it('a required file field left empty does not block saving', () => {
+    expect(valueProblems(form(field('file', { required: true })), {})).toEqual([]);
+  });
+});
+
+describe('cleanValues', () => {
+  it('drops missing values and keeps false', () => {
+    const a = field('text');
+    const b = field('multiselect');
+    const c = field('boolean');
+    const d = field('select');
+
+    expect(
+      cleanValues(form(a, b, c, d), {
+        [a.key!]: '',
+        [b.key!]: [],
+        [c.key!]: false,
+        [d.key!]: null,
+      }),
+    ).toEqual({ [c.key!]: false });
   });
 });

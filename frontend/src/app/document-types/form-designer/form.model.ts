@@ -94,3 +94,11 @@ export interface FormState {
   /** Every key a published version used: new keys must avoid them. */
   usedKeys: string[];
 }
+
+/** Why one value of a document cannot be saved. `code` is what the frontend translates. */
+export type ValueProblemCode = 'unknown-key' | 'required' | 'invalid' | 'not-fillable';
+
+export interface ValueProblem {
+  fieldKey: string;
+  code: ValueProblemCode;
+}
