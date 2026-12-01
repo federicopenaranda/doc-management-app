@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_URL } from './api-url';
 import { routes } from './app.routes';
+import { addDocumentsGuard, docTypesGuard, docTypesListGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
 import { ClientsApi } from './clients/clients-api';
 import { DocumentsApi } from './documents/documents-api';
@@ -38,6 +39,9 @@ function setup(canAddDocuments = true, canManageDocTypes = true) {
   return RouterTestingHarness.create();
 }
 
+// The first navigation of the file imports the shell and a page for the first time (cold, several seconds on a busy machine).
+vi.setConfig({ testTimeout: 20_000 });
+
 describe('routes', () => {
   it('has no upload page any more', async () => {
     const harness = await setup();
@@ -45,22 +49,18 @@ describe('routes', () => {
     await expect(harness.navigateByUrl('/upload')).rejects.toThrow(/Cannot match any routes/);
   });
 
-  it('lets an editor open the document types list but not the form designer', async () => {
-    const harness = await setup(true, false);
+  // The guards themselves are tested in auth.guard.spec.ts; here, which guard keeps which page (no page is loaded).
+  it('keeps the types list for editors and admins, its admin pages for admins, and new documents for editors and admins', () => {
+    const shell = routes.find((r) => r.children?.some((c) => c.path === 'document-types'));
+    const types = shell!.children!.find((r) => r.path === 'document-types')!;
+    const child = (path: string) => types.children!.find((r) => r.path === path)!;
 
-    await harness.navigateByUrl('/document-types');
-    expect(TestBed.inject(Router).url).toBe('/document-types');
-
-    await harness.navigateByUrl('/document-types/t1/form');
-    expect(TestBed.inject(Router).url).toBe('/');
-  });
-
-  it('sends a viewer from a new document page to the home page', async () => {
-    const harness = await setup(false, false);
-
-    await harness.navigateByUrl('/document-types/t1/documents/new');
-
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(types.canMatch).toEqual([docTypesListGuard]);
+    expect(child('').canMatch).toBeUndefined();
+    expect(child('new').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/edit').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/form').canMatch).toEqual([docTypesGuard]);
+    expect(child(':id/documents/new').canMatch).toEqual([addDocumentsGuard]);
   });
 
   it('lazy loads the home page at the root, the page after login', async () => {
