@@ -17,11 +17,12 @@ interface DocumentTypeRow {
   updated_at: Date;
   created_by_name: string | null;
   updated_by_name: string | null;
+  has_published_form: boolean;
 }
 
 /** The columns of a type plus the names of who created and last changed it, read from `source` aliased as t. */
 const selectFrom = (source: string) =>
-  `SELECT t.id, t.name, t.document_type, t.enabled, t.created_at, t.updated_at, ${personName('c')} AS created_by_name, ${personName('u')} AS updated_by_name FROM ${source} t LEFT JOIN users c ON c.id = t.created_by LEFT JOIN users u ON u.id = t.updated_by`;
+  `SELECT t.id, t.name, t.document_type, t.enabled, t.created_at, t.updated_at, ${personName('c')} AS created_by_name, ${personName('u')} AS updated_by_name, EXISTS (SELECT 1 FROM client_doc_type_form f WHERE f.client_doc_type_id = t.id AND f.status = 'published') AS has_published_form FROM ${source} t LEFT JOIN users c ON c.id = t.created_by LEFT JOIN users u ON u.id = t.updated_by`;
 
 /** A write that returns the changed row with the names: RETURNING cannot join, so the row goes through a CTE. */
 const writeThen = (write: string) =>
@@ -39,6 +40,7 @@ const toDocumentType = (row: DocumentTypeRow): DocumentType => ({
   updatedAt: row.updated_at,
   createdByName: row.created_by_name,
   updatedByName: row.updated_by_name,
+  hasPublishedForm: row.has_published_form,
 });
 
 /** 23505 on the name index: another type of the client already has this name. */

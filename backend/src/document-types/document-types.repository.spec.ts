@@ -10,6 +10,7 @@ const row = {
   updated_at: new Date('2026-11-30T12:00:00Z'),
   created_by_name: 'Ana García',
   updated_by_name: 'Luis Pérez',
+  has_published_form: true,
 };
 const documentType = {
   id: 't1',
@@ -20,6 +21,7 @@ const documentType = {
   updatedAt: row.updated_at,
   createdByName: 'Ana García',
   updatedByName: 'Luis Pérez',
+  hasPublishedForm: true,
 };
 const input = { name: 'Invoice', documentType: 'record' as const };
 
@@ -56,6 +58,17 @@ describe('DocumentTypesRepository', () => {
     expect(sql).toContain('LEFT JOIN users u ON u.id = t.updated_by');
     expect(sql).toContain(
       "coalesce(nullif(trim(c.first_name || ' ' || c.last_name), ''), c.email) AS created_by_name",
+    );
+  });
+
+  it('says whether a type has a published form version', async () => {
+    const { repository, query } = setup([
+      { ...row, has_published_form: false },
+    ]);
+
+    expect((await repository.list('c1'))[0]?.hasPublishedForm).toBe(false);
+    expect(call(query)[0]).toContain(
+      "EXISTS (SELECT 1 FROM client_doc_type_form f WHERE f.client_doc_type_id = t.id AND f.status = 'published') AS has_published_form",
     );
   });
 

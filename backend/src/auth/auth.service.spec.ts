@@ -59,8 +59,9 @@ async function setup(
   );
   const getLanguage = vi.fn(() => Promise.resolve('es'));
   const setLanguage = vi.fn(() => Promise.resolve(true));
-  const uploadFolderOf = vi.fn((): Promise<string | null> =>
-    Promise.resolve(null),
+  const documentsAccessOf = vi.fn(
+    (): Promise<{ clientId: string; storageFolder: string } | null> =>
+      Promise.resolve(null),
   );
   const adminClientOf = vi.fn((): Promise<string | null> =>
     Promise.resolve(null),
@@ -78,7 +79,7 @@ async function setup(
     getSummary,
     getLanguage,
     setLanguage,
-    uploadFolderOf,
+    documentsAccessOf,
     adminClientOf,
   };
   const service = new AuthService(
@@ -315,7 +316,7 @@ describe('AuthService.profile', () => {
       firstName: 'Ana',
       lastName: 'García',
       language: 'es',
-      canUpload: false,
+      canAddDocuments: false,
       canManageDocTypes: false,
     });
   });
@@ -330,14 +331,17 @@ describe('AuthService.profile', () => {
     expect(users.adminClientOf).toHaveBeenCalledWith(user.id);
   });
 
-  it('says the user can upload when the upload rule gives a client folder', async () => {
+  it('says the user can add documents when they are an editor or admin of an active client', async () => {
     const { service, user, users } = await setup();
-    users.uploadFolderOf.mockResolvedValueOnce('acme-20261103-3f9a1c2b');
+    users.documentsAccessOf.mockResolvedValueOnce({
+      clientId: 'c1',
+      storageFolder: 'acme-20261103-3f9a1c2b',
+    });
 
     await expect(service.profile(user.id)).resolves.toMatchObject({
-      canUpload: true,
+      canAddDocuments: true,
     });
-    expect(users.uploadFolderOf).toHaveBeenCalledWith(user.id);
+    expect(users.documentsAccessOf).toHaveBeenCalledWith(user.id);
   });
 
   it('rejects a token whose user no longer exists', async () => {

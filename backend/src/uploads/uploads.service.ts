@@ -22,7 +22,8 @@ export class UploadsService {
 
   /** Signs one PUT per file into the client folder of the user; 403 for anyone who may not upload. */
   async sign(userId: string, files: FileRequest[]): Promise<SignedUpload[]> {
-    const folder = await this.users.uploadFolderOf(userId);
+    const folder =
+      (await this.users.documentsAccessOf(userId))?.storageFolder ?? null;
     if (folder === null) {
       throw new ForbiddenException(
         'Only editors and admins of a client can upload files',

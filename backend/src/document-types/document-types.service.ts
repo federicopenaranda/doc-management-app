@@ -34,7 +34,10 @@ export class DocumentTypesService {
   ) {}
 
   async list(userId: string): Promise<DocumentType[]> {
-    return this.documentTypes.list(await this.clientOf(userId));
+    // Editors list the types too (to add documents); every change below stays admin-only.
+    const access = await this.users.documentsAccessOf(userId);
+    if (!access) throw new ForbiddenException();
+    return this.documentTypes.list(access.clientId);
   }
 
   async create(

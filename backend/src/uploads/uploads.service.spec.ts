@@ -22,20 +22,24 @@ function setup(folder: string | null = FOLDER) {
     .mockImplementation((_b, name) =>
       Promise.resolve(`https://signed.example/${name}`),
     );
-  const uploadFolderOf = vi.fn(() => Promise.resolve(folder));
+  const documentsAccessOf = vi.fn(() =>
+    Promise.resolve(
+      folder === null ? null : { clientId: 'c1', storageFolder: folder },
+    ),
+  );
   const config = { get: () => 'dms-docs' } as unknown as ConfigService<
     Env,
     true
   >;
   return {
     sign,
-    uploadFolderOf,
+    documentsAccessOf,
     service: new UploadsService(
       { sign, signRead: vi.fn() },
       config,
       () => NOW,
       {
-        uploadFolderOf,
+        documentsAccessOf,
       } as unknown as UsersRepository,
     ),
   };
@@ -43,14 +47,14 @@ function setup(folder: string | null = FOLDER) {
 
 describe('UploadsService.sign', () => {
   it('signs one PUT url per file, under the client folder, valid 15 minutes', async () => {
-    const { service, sign, uploadFolderOf } = setup();
+    const { service, sign, documentsAccessOf } = setup();
 
     const result = await service.sign('u1', [
       { name: 'a.pdf', size: 10, contentType: 'application/pdf' },
       { name: 'b b.txt', size: 5, contentType: 'text/plain' },
     ]);
 
-    expect(uploadFolderOf).toHaveBeenCalledWith('u1');
+    expect(documentsAccessOf).toHaveBeenCalledWith('u1');
     expect(sign).toHaveBeenCalledWith(
       'dms-docs',
       originalKey(FOLDER, 'a.pdf'),

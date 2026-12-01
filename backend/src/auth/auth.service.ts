@@ -59,10 +59,10 @@ export class AuthService {
 
   /** Read from the database, not the token, so an edited name or email shows at once. */
   async profile(userId: string): Promise<Profile> {
-    const [user, language, uploadFolder, adminClient] = await Promise.all([
+    const [user, language, documentsAccess, adminClient] = await Promise.all([
       this.users.getSummary(userId),
       this.users.getLanguage(userId),
-      this.users.uploadFolderOf(userId),
+      this.users.documentsAccessOf(userId),
       this.users.adminClientOf(userId),
     ]);
     if (!user?.isActive || !language) throw new UnauthorizedException();
@@ -72,7 +72,7 @@ export class AuthService {
       firstName: user.firstName,
       lastName: user.lastName,
       language,
-      canUpload: uploadFolder !== null,
+      canAddDocuments: documentsAccess !== null,
       canManageDocTypes: adminClient !== null,
     };
   }

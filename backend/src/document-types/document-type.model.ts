@@ -14,6 +14,8 @@ export interface DocumentType {
   createdByName: string | null;
   /** The same for who last changed it (created, edited, enabled or disabled). */
   updatedByName: string | null;
+  /** Whether a version of its form was published, so documents of this type can be added. */
+  hasPublishedForm: boolean;
 }
 
 export type DocumentTypeInput = Pick<DocumentType, 'name' | 'documentType'>;
