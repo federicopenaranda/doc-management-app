@@ -1,4 +1,4 @@
-/** The 19 field types of the form designer. `heading` holds no value. */
+/** The 23 field types of the form designer. `heading` holds no value. */
 export type FieldType =
   | 'boolean'
   | 'select'
@@ -18,7 +18,11 @@ export type FieldType =
   | 'datetime'
   | 'daterange'
   | 'file'
-  | 'heading';
+  | 'heading'
+  | 'country'
+  | 'timezone'
+  | 'language'
+  | 'currency';
 
 export const FILE_KINDS = ['pdf', 'image', 'word', 'excel', 'any'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];

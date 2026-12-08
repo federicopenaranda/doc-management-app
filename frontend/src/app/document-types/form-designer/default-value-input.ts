@@ -1,10 +1,11 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input } from '@angular/core';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormDesignerStore } from './form-designer.store';
 import type { FormField, FormOption } from './form.model';
+import { isPredefined, predefinedOptions } from './predefined-lists';
 import { fromLocalInput, numberOrNull, textOrNull, toLocalInput } from './settings-utils';
 
 /** The default value of a field, edited with the same kind of input the field will have. Empty means no default. */
@@ -17,9 +18,14 @@ export class DefaultValueInput {
   readonly field = input.required<FormField>();
   private readonly store = inject(FormDesignerStore);
 
-  protected readonly options = computed(
-    () => (this.field().settings['options'] ?? []) as FormOption[],
-  );
+  private readonly locale = inject(LOCALE_ID);
+
+  protected readonly options = computed(() => {
+    const type = this.field().type;
+    return isPredefined(type)
+      ? predefinedOptions(type, this.locale)
+      : ((this.field().settings['options'] ?? []) as FormOption[]);
+  });
   protected readonly kind = computed(() => {
     switch (this.field().type) {
       case 'integer':
@@ -37,6 +43,11 @@ export class DefaultValueInput {
       case 'time':
       case 'datetime':
         return 'date';
+      case 'country':
+      case 'timezone':
+      case 'language':
+      case 'currency':
+        return 'select';
       default:
         return this.field().type;
     }
