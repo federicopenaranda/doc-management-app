@@ -63,6 +63,17 @@ describe('routes', () => {
     expect(child(':id/documents/new').canMatch).toEqual([addDocumentsGuard]);
   });
 
+  it('keeps the custom fields pages for admins, and loads them lazily', () => {
+    const shell = routes.find((r) => r.children?.some((c) => c.path === 'document-types'));
+    const types = shell!.children!.find((r) => r.path === 'document-types')!;
+    const child = (path: string) => types.children!.find((r) => r.path === path)!;
+
+    for (const path of ['custom-fields', 'custom-fields/:id']) {
+      expect(child(path).canMatch).toEqual([docTypesGuard]);
+      expect(child(path).loadComponent).toBeTypeOf('function');
+    }
+  });
+
   it('lazy loads the home page at the root, the page after login', async () => {
     const harness = await setup();
 

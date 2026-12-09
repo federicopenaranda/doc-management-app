@@ -44,7 +44,9 @@ const SETTINGS: Record<FieldType, Record<string, unknown>> = {
   currency: {},
   user: {},
   rating: { max: 5 },
+  list: { listId: null },
 };
+const LIST_ID = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
 
 let n = 0;
 function field(type: FieldType, over: Partial<FormField> = {}): FormField {
@@ -148,6 +150,7 @@ describe('publishProblems', () => {
     ['a rating default above max', field('rating', { default: 6 }), 'bad-default'],
     ['a rating default of zero', field('rating', { default: 0 }), 'bad-default'],
     ['a fractional rating default', field('rating', { default: 3.5 }), 'bad-default'],
+    ['a list field with no list chosen', field('list'), 'no-list'],
     ['a time default out of range', field('time', { default: '24:00' }), 'bad-default'],
     [
       'a datetime default without Z',
@@ -199,6 +202,7 @@ describe('publishProblems', () => {
       field('currency', { default: 'BOB' }),
       field('rating', { default: 5 }),
       field('user'),
+      field('list', { settings: { listId: LIST_ID } }),
     ];
 
     expect(codes(form(...ok))).toEqual([]);
@@ -233,6 +237,8 @@ describe('valueIsValid', () => {
     expect(valueIsValid(field('integer'), 1.5)).toBe(false);
     expect(valueIsValid(field('boolean'), 'yes')).toBe(false);
     expect(valueIsValid(field('country'), ['BO'])).toBe(false);
+    expect(valueIsValid(field('list'), 'acme')).toBe(false);
+    expect(valueIsValid(field('list'), LIST_ID)).toBe(true);
     expect(valueIsValid(field('user'), 'ana')).toBe(false);
     expect(valueIsValid(field('user'), '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d')).toBe(true);
     expect(valueIsValid(field('rating', { settings: { max: 3 } }), 4)).toBe(false);

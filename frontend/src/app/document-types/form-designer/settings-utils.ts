@@ -46,6 +46,10 @@ export function problemText(code: FormProblemCode): string {
       return $localize`:@@form-problem.no-currency:Choose a currency`;
     case 'duplicate-key':
       return $localize`:@@form-problem.duplicate-key:Two fields have the same key`;
+    case 'no-list':
+      return $localize`:@@form-problem.no-list:Choose a list`;
+    case 'list-unavailable':
+      return $localize`:@@form-problem.list-unavailable:The list is no longer available`;
     case 'key-changed':
     case 'key-reused':
       return $localize`:@@form-problem.key:The key of a published field cannot change or be reused`;

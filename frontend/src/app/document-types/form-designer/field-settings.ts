@@ -14,6 +14,7 @@ import type { FormField } from './form.model';
 import {
   DateSettings,
   FileSettings,
+  ListSettings,
   NumberSettings,
   RatingSettings,
   OptionsSettings,
@@ -28,6 +29,7 @@ import { problemText, textOrNull } from './settings-utils';
     DateSettings,
     DefaultValueInput,
     FileSettings,
+    ListSettings,
     MatButton,
     MatCheckbox,
     MatFormField,

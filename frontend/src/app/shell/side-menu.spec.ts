@@ -60,6 +60,20 @@ describe('SideMenu', () => {
     );
   });
 
+  it('has a Custom fields entry under Document Types only for a client admin', async () => {
+    await setup(true, false, true);
+
+    expect(screen.getByRole('link', { name: 'Custom fields' }).getAttribute('href')).toBe(
+      '/document-types/custom-fields',
+    );
+  });
+
+  it('has no Custom fields entry for an editor or anyone who cannot manage document types', async () => {
+    await setup(true, true, false);
+
+    expect(screen.queryByRole('link', { name: 'Custom fields' })).toBeNull();
+  });
+
   it('has a Document Types entry linking to /document-types only for a client admin', async () => {
     await setup(true, false, true);
 

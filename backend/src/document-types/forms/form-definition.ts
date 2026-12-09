@@ -126,6 +126,8 @@ const fieldSchema = z.discriminatedUnion('type', [
     z.strictObject({ max: z.number().int().min(2).max(10) }),
     z.number().int(),
   ),
+  // An item of one of the client's custom lists, by id: the list is checked at Publish, the item when a document is saved.
+  valueField('list', z.strictObject({ listId: z.uuid().nullable() }), z.null()),
   // Layout only: no key, help, required or default; its text lives in settings.
   z.strictObject({
     id: z.string().regex(ID),
@@ -326,6 +328,7 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
         Intl.supportedValuesOf('currency').includes(value)
       );
     case 'user':
+    case 'list':
       return typeof value === 'string' && UUID.test(value);
     case 'rating':
       return (
@@ -381,6 +384,8 @@ function fieldProblems(field: FormField): FormProblem[] {
       out.push(problem('duplicate-option', 'Two options are the same', at));
     }
   }
+  if (field.type === 'list' && str(s, 'listId') === null)
+    out.push(problem('no-list', 'The field has no list', at));
   if (field.type === 'money' && !/^[A-Z]{3}$/.test(str(s, 'currency') ?? ''))
     out.push(problem('no-currency', 'The field has no currency', at));
   for (const [lo, hi] of RANGES) {
@@ -432,6 +437,36 @@ export function publishProblems(def: FormDefinition): FormProblem[] {
     out.push(...fieldProblems(field));
   }
   return out;
+}
+
+/** The ids of the custom lists the fields of a form point at (a field with no list chosen has none). */
+export function listIdsOf(def: FormDefinition): string[] {
+  return [
+    ...new Set(
+      def.tabs
+        .flatMap((t) => t.fields)
+        .flatMap((f) => (f.type === 'list' ? [str(f.settings, 'listId')] : []))
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+}
+
+/** Fields whose list is not among `available` (archived, or not the client's). Choosing no list is `no-list`, not this. */
+export function listProblems(
+  def: FormDefinition,
+  available: ReadonlySet<string>,
+): FormProblem[] {
+  return def.tabs
+    .flatMap((t) => t.fields)
+    .filter((f) => {
+      const id = f.type === 'list' ? str(f.settings, 'listId') : null;
+      return id !== null && !available.has(id);
+    })
+    .map((f) =>
+      problem('list-unavailable', 'The list of the field is not available', {
+        fieldId: f.id,
+      }),
+    );
 }
 
 /**

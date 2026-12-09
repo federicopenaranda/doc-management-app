@@ -286,6 +286,55 @@ describe('bootstrapStatements', () => {
     });
   });
 
+  describe('custom lists', () => {
+    const list = sql.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS client_custom_list ('),
+    );
+    const item = sql.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS client_custom_list_item'),
+    );
+    const index = (name) => sql.find((s) => s.includes(name));
+
+    it('creates the list table, owned by a client', () => {
+      expect(list).toMatch(/client_id uuid NOT NULL REFERENCES clients\(id\)/);
+      expect(list).toMatch(/name text NOT NULL/);
+      expect(list).toMatch(/archived_at timestamptz/);
+    });
+
+    it('creates the item table with a required name and an optional code', () => {
+      expect(item).toMatch(
+        /list_id uuid NOT NULL REFERENCES client_custom_list\(id\)/,
+      );
+      expect(item).toMatch(/name text NOT NULL/);
+      expect(item).toMatch(/code text,/);
+      expect(item).toMatch(/archived_at timestamptz/);
+    });
+
+    it('keeps names and codes unique only among items that are not archived', () => {
+      expect(index('client_custom_list_name_key')).toMatch(
+        /UNIQUE INDEX IF NOT EXISTS client_custom_list_name_key ON client_custom_list \(client_id, lower\(name\)\) WHERE archived_at IS NULL/,
+      );
+      expect(index('client_custom_list_item_name_key')).toMatch(
+        /ON client_custom_list_item \(list_id, lower\(name\)\) WHERE archived_at IS NULL/,
+      );
+      expect(index('client_custom_list_item_code_key')).toMatch(
+        /ON client_custom_list_item \(list_id, lower\(code\)\) WHERE archived_at IS NULL AND code IS NOT NULL/,
+      );
+    });
+
+    it('lets the backend identity read, add and change both tables, never delete', () => {
+      expect(sql).toContain(
+        `GRANT SELECT, INSERT, UPDATE ON client_custom_list TO "${iamUser}"`,
+      );
+      expect(sql).toContain(
+        `GRANT SELECT, INSERT, UPDATE ON client_custom_list_item TO "${iamUser}"`,
+      );
+      expect(
+        sql.some((s) => /DELETE/.test(s) && s.includes('client_custom_list')),
+      ).toBe(false);
+    });
+  });
+
   describe('roles', () => {
     const roles = sql.find((s) =>
       s.includes('CREATE TABLE IF NOT EXISTS roles'),

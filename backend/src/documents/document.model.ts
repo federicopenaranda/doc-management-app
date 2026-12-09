@@ -1,3 +1,4 @@
+import type { ListChoice } from '../custom-lists/custom-list.model.js';
 import type { FormDefinition } from '../document-types/forms/form.model.js';
 
 export interface DocumentEvent {
@@ -30,6 +31,8 @@ export interface NewDocumentForm {
   form: { id: string; version: number; definition: FormDefinition };
   /** The enabled users of the client; empty when the form has no user field. */
   users: { id: string; name: string }[];
+  /** The active items of each list the form uses, by list id; empty when the form has no list field. */
+  lists: Record<string, ListChoice[]>;
 }
 
 /** A saved document, plus the signed PUT for its file when one was announced. */

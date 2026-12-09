@@ -75,6 +75,9 @@
         @case ('checkboxes') {
           <dms-options-settings [field]="field" />
         }
+        @case ('list') {
+          <dms-list-settings [field]="field" />
+        }
         @case ('rating') {
           <dms-rating-settings [field]="field" />
         }
@@ -95,7 +98,7 @@
         }
       }
 
-      @if (field.type !== 'file' && field.type !== 'user') {
+      @if (field.type !== 'file' && field.type !== 'user' && field.type !== 'list') {
         <dms-default-value-input [field]="field" />
       }
 

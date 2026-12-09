@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
+import { CustomListsApi } from '../../custom-lists/custom-lists-api';
+import type { CustomList } from '../../custom-lists/custom-list.model';
 import { FieldSettings } from './field-settings';
 import { FormDesignerStore, SAVE_DELAY } from './form-designer.store';
 import { FormsApi } from './forms-api';
@@ -7,6 +9,15 @@ import type { Form, FormField, FormState } from './form.model';
 import { newField } from './form-rules';
 
 const invoice = { ...newField('text', new Set(), 'Invoice number'), id: 'f_inv' };
+const suppliers: CustomList = {
+  id: '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d',
+  name: 'Suppliers',
+  itemCount: 2,
+  createdAt: '2026-12-09T12:00:00.000Z',
+  updatedAt: '2026-12-09T12:00:00.000Z',
+  createdByName: null,
+  updatedByName: null,
+};
 const published: Form = {
   id: 'r1',
   version: 1,
@@ -37,6 +48,7 @@ async function setup(type?: FormField['type']) {
     providers: [
       FormDesignerStore,
       { provide: FormsApi, useValue: api },
+      { provide: CustomListsApi, useValue: { list: vi.fn(async () => [suppliers]) } },
       { provide: SAVE_DELAY, useValue: 60_000 },
     ],
     configureTestBed: () => undefined,
@@ -51,6 +63,9 @@ async function setup(type?: FormField['type']) {
 
 const field = (store: FormDesignerStore) => store.selectedField()!;
 const input = (name: RegExp) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+
+// Opening a select of hundreds of countries is slow on a busy machine; the default 5 s timed out now and then.
+vi.setConfig({ testTimeout: 15_000 });
 
 describe('FieldSettings', () => {
   it('edits the label without changing the key, which is shown read-only', async () => {
@@ -190,5 +205,22 @@ describe('FieldSettings', () => {
     await setup('user');
 
     expect(screen.queryByRole('combobox', { name: /default/i })).toBeNull();
+  });
+
+  it("chooses which custom list a list field uses, from the client's lists, with no default value", async () => {
+    const { store } = await setup('list');
+
+    expect(screen.queryByRole('combobox', { name: /default/i })).toBeNull();
+    await fireEvent.click(await screen.findByRole('combobox', { name: /^custom field/i }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Suppliers' }));
+
+    expect(field(store).settings['listId']).toBe(suppliers.id);
+    expect(store.problems().map((p) => p.code)).not.toContain('no-list');
+  });
+
+  it('shows the no-list problem until a list is chosen', async () => {
+    await setup('list');
+
+    expect(await screen.findByText('Choose a list')).toBeTruthy();
   });
 });

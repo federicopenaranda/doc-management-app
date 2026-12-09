@@ -1,4 +1,4 @@
-/** The 25 field types of the form designer. `heading` is layout only and holds no value. */
+/** The 26 field types of the form designer. `heading` is layout only and holds no value. */
 export const FIELD_TYPES = [
   'boolean',
   'integer',
@@ -25,6 +25,7 @@ export const FIELD_TYPES = [
   'currency',
   'user',
   'rating',
+  'list',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -84,7 +85,9 @@ export type FormProblemCode =
   | 'no-currency'
   | 'duplicate-key'
   | 'key-changed'
-  | 'key-reused';
+  | 'key-reused'
+  | 'no-list'
+  | 'list-unavailable';
 
 /** One version of a form as the API returns it. */
 export interface Form {

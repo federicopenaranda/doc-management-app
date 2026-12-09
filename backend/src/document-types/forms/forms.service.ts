@@ -5,11 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UsersRepository } from '../../auth/users.repository.js';
+import { CustomListsRepository } from '../../custom-lists/custom-lists.repository.js';
 import { parseBody } from '../../common/validation.js';
 import { DocumentTypesRepository } from '../document-types.repository.js';
 import {
   definitionSchema,
   historyProblems,
+  listIdsOf,
+  listProblems,
   publishProblems,
   usedKeys,
 } from './form-definition.js';
@@ -43,6 +46,7 @@ export class FormsService {
     private readonly users: UsersRepository,
     private readonly types: DocumentTypesRepository,
     private readonly forms: FormsRepository,
+    private readonly customLists: CustomListsRepository,
   ) {}
 
   async get(
@@ -100,15 +104,20 @@ export class FormsService {
   }
 
   async publish(userId: string, typeId: string): Promise<Form> {
-    await this.access(userId, typeId);
+    const clientId = await this.access(userId, typeId);
     const [draft, history] = await Promise.all([
       this.forms.draft(typeId),
       this.forms.publishedDefinitions(typeId),
     ]);
     if (!draft) throw new NotFoundException('There is no draft to publish');
+    const available = await this.customLists.activeListIds(
+      clientId,
+      listIdsOf(draft.definition),
+    );
     const problems = [
       ...publishProblems(draft.definition),
       ...historyProblems(draft.definition, history),
+      ...listProblems(draft.definition, new Set(available)),
     ];
     if (problems.length > 0) throw problemsConflict(problems);
     const published = await this.forms.publish(typeId, draft.updatedAt, userId);
@@ -124,11 +133,13 @@ export class FormsService {
     return this.forms.versions(typeId);
   }
 
-  private async access(userId: string, typeId: string): Promise<void> {
+  /** The admin's client, once the type is known to be one of its own. */
+  private async access(userId: string, typeId: string): Promise<string> {
     const clientId = await this.users.adminClientOf(userId);
     if (!clientId) throw new ForbiddenException();
     if (!(await this.types.exists(clientId, typeId))) {
       throw new NotFoundException('Document type not found');
     }
+    return clientId;
   }
 }

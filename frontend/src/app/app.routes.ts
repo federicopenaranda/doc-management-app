@@ -31,6 +31,18 @@ export const routes: Routes = [
               import('./document-types/document-types-page').then((m) => m.DocumentTypesPage),
           },
           {
+            path: 'custom-fields',
+            canMatch: [docTypesGuard],
+            loadComponent: () =>
+              import('./custom-lists/custom-lists-page').then((m) => m.CustomListsPage),
+          },
+          {
+            path: 'custom-fields/:id',
+            canMatch: [docTypesGuard],
+            loadComponent: () =>
+              import('./custom-lists/custom-list-items-page').then((m) => m.CustomListItemsPage),
+          },
+          {
             path: 'new',
             canMatch: [docTypesGuard],
             loadComponent: () =>
