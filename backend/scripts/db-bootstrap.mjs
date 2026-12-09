@@ -177,6 +177,36 @@ export function bootstrapStatements(iamUser) {
     'ALTER TABLE documents ALTER COLUMN uploaded_by DROP NOT NULL',
     // The same file is stored once per client (duplicates are refused before the upload).
     'CREATE UNIQUE INDEX IF NOT EXISTS documents_client_sha256_key ON documents (client_id, sha256) WHERE sha256 IS NOT NULL',
+    // Custom lists a client's admin keeps (suppliers, partners…) and their items (a name and an optional code). A form field
+    // points at a list; a document stores the item's id. Archived, never deleted; an archived name or code can be used again.
+    `CREATE TABLE IF NOT EXISTS client_custom_list (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES clients(id),
+  name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES users(id),
+  updated_by uuid REFERENCES users(id),
+  archived_at timestamptz,
+  archived_by uuid REFERENCES users(id)
+)`,
+    'CREATE UNIQUE INDEX IF NOT EXISTS client_custom_list_name_key ON client_custom_list (client_id, lower(name)) WHERE archived_at IS NULL',
+    `GRANT SELECT, INSERT, UPDATE ON client_custom_list TO ${quoteIdent(iamUser)}`,
+    `CREATE TABLE IF NOT EXISTS client_custom_list_item (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  list_id uuid NOT NULL REFERENCES client_custom_list(id),
+  name text NOT NULL,
+  code text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES users(id),
+  updated_by uuid REFERENCES users(id),
+  archived_at timestamptz,
+  archived_by uuid REFERENCES users(id)
+)`,
+    'CREATE UNIQUE INDEX IF NOT EXISTS client_custom_list_item_name_key ON client_custom_list_item (list_id, lower(name)) WHERE archived_at IS NULL',
+    'CREATE UNIQUE INDEX IF NOT EXISTS client_custom_list_item_code_key ON client_custom_list_item (list_id, lower(code)) WHERE archived_at IS NULL AND code IS NOT NULL',
+    `GRANT SELECT, INSERT, UPDATE ON client_custom_list_item TO ${quoteIdent(iamUser)}`,
   ];
 }
 
