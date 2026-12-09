@@ -45,6 +45,19 @@ export interface EditableDocument {
   values: Record<string, unknown>;
 }
 
+/** What the edit page needs: the document, the form version it was created with, and who/what its fields can pick. */
+export interface EditDocumentForm {
+  document: {
+    id: string;
+    typeName: string;
+    formVersion: number;
+    values: Record<string, unknown>;
+  };
+  definition: FormDefinition;
+  users: { id: string; name: string }[];
+  lists: Record<string, ListChoice[]>;
+}
+
 /** A saved document, plus the signed PUT for its file when one was announced. */
 export interface CreatedDocument {
   id: string;

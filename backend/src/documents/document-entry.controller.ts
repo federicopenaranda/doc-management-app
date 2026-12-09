@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -13,9 +14,13 @@ import { z } from 'zod';
 import type { AuthenticatedRequest } from '../auth/auth.model.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { parseBody } from '../common/validation.js';
-import { entrySchema } from './document-entry.schema.js';
+import { entrySchema, updateSchema } from './document-entry.schema.js';
 import { DocumentEntryService } from './document-entry.service.js';
-import type { CreatedDocument, NewDocumentForm } from './document.model.js';
+import type {
+  CreatedDocument,
+  EditDocumentForm,
+  NewDocumentForm,
+} from './document.model.js';
 
 const idSchema = z.uuid();
 
@@ -36,6 +41,33 @@ export class DocumentEntryController {
       throw new NotFoundException('Document type not found');
     }
     return this.entries.newForm(request.user.id, typeId);
+  }
+
+  @Get(':id/edit')
+  editForm(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+  ): Promise<EditDocumentForm> {
+    return this.entries.editForm(request.user.id, this.documentId(id));
+  }
+
+  @Put(':id')
+  update(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const documentId = this.documentId(id);
+    const { values } = parseBody(updateSchema, body);
+    return this.entries.update(request.user.id, documentId, values);
+  }
+
+  /** Something that is not an id cannot be a document: 404, not a database error. */
+  private documentId(id: string): string {
+    if (!idSchema.safeParse(id).success) {
+      throw new NotFoundException('Document not found');
+    }
+    return id;
   }
 
   @Post()
