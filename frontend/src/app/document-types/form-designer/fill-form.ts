@@ -1,5 +1,6 @@
 import { FormControl, FormGroup, type AbstractControl, type ValidatorFn } from '@angular/forms';
 import { cleanValues, isMissing, valueIsValid } from './form-rules';
+import { toLocalInput } from './settings-utils';
 import type { FormDefinition, FormField } from './form.model';
 
 /** Headings hold no value, and file fields are not available for filling in yet (the same rule as form-rules). */
@@ -71,4 +72,21 @@ export function fillFormValues(
     def,
     Object.fromEntries(fieldsOf(def).map((f) => [f.key!, toValue(f, raw[f.key!])])),
   );
+}
+
+/** Fills the form from stored values (the shapes `fillFormValues` sends), then marks it pristine. Unknown keys are ignored. */
+export function fillFormPatch(
+  def: FormDefinition,
+  form: FormGroup<Record<string, AbstractControl>>,
+  values: Record<string, unknown>,
+): void {
+  for (const f of fieldsOf(def)) {
+    const key = f.key!;
+    const control = form.controls[key];
+    if (!control || !(key in values)) continue;
+    const stored = values[key];
+    // The date-time input works in local time; the API stores UTC.
+    control.setValue(f.type === 'datetime' ? toLocalInput(stored) : stored);
+  }
+  form.markAsPristine();
 }

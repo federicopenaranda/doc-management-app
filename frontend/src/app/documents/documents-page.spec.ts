@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import { DocumentsApi } from './documents-api';
 import type { DocumentItem } from './document.model';
@@ -19,7 +20,9 @@ async function setup(
 ) {
   const api = { list: vi.fn(list), viewUrl: vi.fn(viewUrl) };
   const open = vi.spyOn(window, 'open').mockReturnValue(null);
-  await render(DocumentsPage, { providers: [{ provide: DocumentsApi, useValue: api }] });
+  await render(DocumentsPage, {
+    providers: [provideRouter([]), { provide: DocumentsApi, useValue: api }],
+  });
   return { api, open };
 }
 
@@ -41,6 +44,14 @@ describe('DocumentsPage', () => {
     expect(within(lost!).queryByRole('button', { name: /view/i })).toBeNull();
     expect(within(old!).getAllByRole('cell')[0]!.textContent?.trim()).toBe('—');
     expect(within(old!).getAllByRole('cell')[3]!.textContent?.trim()).toBe('—');
+  });
+
+  it('offers Edit, linking to the edit page, only for documents that have a type', async () => {
+    await setup(async () => [report, { ...report, id: 'd9', typeName: null }]);
+
+    const link = await screen.findByRole('link', { name: 'Edit Invoice' });
+    expect(link.getAttribute('href')).toBe('/documents/d1/edit');
+    expect(screen.getAllByRole('link', { name: /^edit/i })).toHaveLength(1);
   });
 
   it('shows a Documents heading and a Material table with Type, File, Size, Created by, Date and Actions columns', async () => {

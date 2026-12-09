@@ -25,7 +25,11 @@ import type { UrlSigner } from '../uploads/upload.model.js';
 import { NOW } from '../uploads/now.js';
 import { URL_SIGNER } from '../uploads/url-signer.js';
 import type { EntryBody } from './document-entry.schema.js';
-import type { CreatedDocument, NewDocumentForm } from './document.model.js';
+import type {
+  CreatedDocument,
+  EditDocumentForm,
+  NewDocumentForm,
+} from './document.model.js';
 import { originalKeyForId } from './document-key.js';
 import {
   DocumentsRepository,
@@ -47,6 +51,7 @@ const listFields = (def: FormDefinition) =>
 
 const VALID_FOR_MS = 15 * 60 * 1000;
 const NOT_FOUND = 'Document type not found';
+const DOCUMENT_NOT_FOUND = 'Document not found';
 
 /** Adding a document from the latest published form of a type: editors and admins of the type's client. */
 @Injectable()
@@ -79,6 +84,62 @@ export class DocumentEntryService {
     };
   }
 
+  /** A saved document with the form version it was created with (not the latest), for the edit page. */
+  async editForm(userId: string, id: string): Promise<EditDocumentForm> {
+    const { access, document, form } = await this.editTarget(userId, id);
+    return {
+      document: {
+        id: document.id,
+        typeName: document.typeName,
+        formVersion: form.version!,
+        values: document.values,
+      },
+      definition: form.definition,
+      users: hasUserField(form.definition)
+        ? await this.users.assignableOfClient(access.clientId)
+        : [],
+      lists: await this.listChoices(access.clientId, form.definition),
+    };
+  }
+
+  /**
+   * Replaces the values of a saved document, checked against its own form version. A user or list value that did not change
+   * is not checked against the client's users and lists again: the user may have been disabled or the item archived since.
+   */
+  async update(
+    userId: string,
+    id: string,
+    values: Record<string, unknown>,
+  ): Promise<void> {
+    const { access, document, form } = await this.editTarget(userId, id);
+    const problems = valueProblems(form.definition, values);
+    const changed = Object.fromEntries(
+      Object.entries(values).filter(
+        ([k, v]) => JSON.stringify(v) !== JSON.stringify(document.values[k]),
+      ),
+    );
+    await this.addUserProblems(
+      problems,
+      form.definition,
+      changed,
+      access.clientId,
+    );
+    await this.addListProblems(
+      problems,
+      form.definition,
+      changed,
+      access.clientId,
+    );
+    this.refuse(problems);
+    const saved = await this.documents.updateValues(
+      id,
+      access.clientId,
+      cleanValues(form.definition, values),
+      userId,
+    );
+    if (!saved) throw new NotFoundException(DOCUMENT_NOT_FOUND);
+  }
+
   async create(userId: string, body: EntryBody): Promise<CreatedDocument> {
     const { access, form } = await this.target(userId, body.typeId);
     if (form.id !== body.formId) {
@@ -104,15 +165,7 @@ export class DocumentEntryService {
       body.values,
       access.clientId,
     );
-    if (problems.length > 0) {
-      throw new BadRequestException({
-        errors: problems.map((p) => ({
-          errorCode: p.code,
-          message: `The value of ${p.fieldKey} is ${p.code}`,
-          field: p.fieldKey,
-        })),
-      });
-    }
+    this.refuse(problems);
     const { file } = body;
     if (file) {
       await this.documents.releaseStaleSha256(access.clientId, file.sha256);
@@ -237,6 +290,27 @@ export class DocumentEntryService {
         },
       ],
     });
+  }
+
+  private refuse(problems: ValueProblem[]): void {
+    if (problems.length === 0) return;
+    throw new BadRequestException({
+      errors: problems.map((p) => ({
+        errorCode: p.code,
+        message: `The value of ${p.fieldKey} is ${p.code}`,
+        field: p.fieldKey,
+      })),
+    });
+  }
+
+  /** The user's client, a typed document of it, and the form version it was created with; 403 or 404 otherwise. */
+  private async editTarget(userId: string, id: string) {
+    const access = await this.users.documentsAccessOf(userId);
+    if (!access) throw new ForbiddenException();
+    const document = await this.documents.forEdit(id, access.clientId);
+    const form = document ? await this.forms.byId(document.formId) : null;
+    if (!document || !form) throw new NotFoundException(DOCUMENT_NOT_FOUND);
+    return { access, document, form };
   }
 
   /** The user's client, the type (enabled, of that client) and its latest published form; 403 or 404 otherwise. */

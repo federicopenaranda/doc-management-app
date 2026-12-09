@@ -60,6 +60,23 @@ describe('FormsRepository', () => {
     );
   });
 
+  it('byId() reads one version, whatever its status', async () => {
+    const { repository, query } = setup([
+      { ...row, status: 'published', version: 2 },
+    ]);
+
+    expect((await repository.byId('f1'))?.version).toBe(2);
+    const [sql, params] = call(query);
+    expect(sql).toContain('WHERE f.id = $1');
+    expect(params).toEqual(['f1']);
+  });
+
+  it('byId() is null when there is no such version', async () => {
+    const { repository } = setup([]);
+
+    expect(await repository.byId('f9')).toBeNull();
+  });
+
   it('publishedDefinitions() returns the definitions of every version, oldest first', async () => {
     const { repository, query } = setup([{ definition }, { definition }]);
 

@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
 import type { LoadState } from '../shared/load-state.model';
 import { formatSize } from '../shared/file-size';
 import { DocumentsApi } from './documents-api';
@@ -10,7 +11,7 @@ import type { DocumentItem } from './document.model';
 
 @Component({
   selector: 'dms-documents-page',
-  imports: [DatePipe, MatButton, MatIcon, MatTableModule],
+  imports: [DatePipe, MatButton, MatIcon, MatTableModule, RouterLink],
   templateUrl: './documents-page.html',
 })
 export class DocumentsPage {
@@ -50,6 +51,10 @@ export class DocumentsPage {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected editLabel(document: DocumentItem): string {
+    return $localize`:@@documents.edit-aria:Edit ${document.typeName}:type:`;
   }
 
   /** Who the button is about, for screen readers. */

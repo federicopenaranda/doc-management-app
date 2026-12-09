@@ -1,0 +1,41 @@
+<section aria-labelledby="edit-title" class="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+  @switch (state()) {
+    @case ('loading') {
+      <p role="status" i18n>Loading the document…</p>
+    }
+    @case ('not-found') {
+      <p role="alert" class="text-red-800" i18n>Document not found</p>
+    }
+    @case ('error') {
+      <p role="alert" class="flex items-center gap-2 text-red-800">
+        <ng-container i18n>Could not load the document</ng-container>
+        <button matButton type="button" (click)="load()" i18n>Try again</button>
+      </p>
+    }
+    @default {
+      @if (loaded(); as loaded) {
+        <h2 id="edit-title" class="text-2xl font-medium" i18n>
+          Edit {{ loaded.document.typeName }}
+        </h2>
+
+        <dms-form-preview
+          [definition]="loaded.definition"
+          [form]="form()"
+          [users]="loaded.users"
+          [lists]="loaded.lists"
+        />
+
+        @if (failed()) {
+          <p role="alert" class="text-red-800" i18n>Could not save the document. Try again.</p>
+        }
+
+        <div class="flex gap-2">
+          <button matButton="filled" type="button" [disabled]="saving()" (click)="save()" i18n>
+            Save
+          </button>
+          <a matButton routerLink="/documents" i18n>Cancel</a>
+        </div>
+      }
+    }
+  }
+</section>

@@ -250,3 +250,63 @@ describe('DocumentsRepository.releaseStaleSha256', () => {
     expect(params).toEqual(['c1', 'e'.repeat(64)]);
   });
 });
+
+describe('DocumentsRepository editing', () => {
+  it('forEdit() reads a typed document of that client with its form version', async () => {
+    const { repository, query } = setup([
+      {
+        id: 'd1',
+        type_id: 't1',
+        type_name: 'Invoice',
+        form_id: 'f1',
+        values: { a: 1 },
+      },
+    ]);
+
+    expect(await repository.forEdit('d1', 'c1')).toEqual({
+      id: 'd1',
+      typeId: 't1',
+      typeName: 'Invoice',
+      formId: 'f1',
+      values: { a: 1 },
+    });
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('JOIN client_doc_type');
+    expect(sql).toContain('d.id = $1 AND d.client_id = $2');
+    expect(sql).toContain('d.client_doc_type_form_id IS NOT NULL');
+    expect(params).toEqual(['d1', 'c1']);
+  });
+
+  it('forEdit() is null for a document of another client or without a type', async () => {
+    const { repository } = setup([]);
+
+    expect(await repository.forEdit('d1', 'c2')).toBeNull();
+  });
+
+  it('updateValues() changes only the values and who/when, scoped to the client', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
+    const repository = new DocumentsRepository({
+      pool: { query },
+    } as unknown as DatabaseService);
+
+    expect(await repository.updateValues('d1', 'c1', { a: 1 }, 'u1')).toBe(
+      true,
+    );
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('UPDATE documents SET "values" = $3');
+    expect(sql).toContain('updated_by = $4');
+    expect(sql).toContain('updated_at = now()');
+    expect(sql).toContain('WHERE id = $1 AND client_id = $2');
+    expect(sql).not.toMatch(/sha256|storage_path|original_name/);
+    expect(params).toEqual(['d1', 'c1', '{"a":1}', 'u1']);
+  });
+
+  it('updateValues() is false when no document of that client matches', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+    const repository = new DocumentsRepository({
+      pool: { query },
+    } as unknown as DatabaseService);
+
+    expect(await repository.updateValues('d1', 'c2', {}, 'u1')).toBe(false);
+  });
+});

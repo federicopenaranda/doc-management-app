@@ -41,4 +41,26 @@ describe('DocumentEntryApi', () => {
 
     expect(await result).toEqual({ id: 'd1', upload: null });
   });
+
+  it('gets the edit form of a document with GET /documents/:id/edit', async () => {
+    const { api, http } = setup();
+    const form = { document: { id: 'd1', typeName: 'Invoice', formVersion: 1, values: {} } };
+
+    const result = api.editForm('d1');
+    http.expectOne(`${API}/documents/d1/edit`).flush(form);
+
+    expect(await result).toEqual(form);
+  });
+
+  it('saves the values of a document with PUT /documents/:id, nothing else in the body', async () => {
+    const { api, http } = setup();
+
+    const result = api.update('d1', { a: 1 });
+    const req = http.expectOne(`${API}/documents/d1`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ values: { a: 1 } });
+    req.flush(null);
+
+    await expect(result).resolves.toBeUndefined();
+  });
 });

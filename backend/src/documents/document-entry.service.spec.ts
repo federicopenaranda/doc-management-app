@@ -468,3 +468,173 @@ describe('DocumentEntryService.create', () => {
     expect(sign).not.toHaveBeenCalled();
   });
 });
+
+describe('DocumentEntryService editing', () => {
+  const saved = (values: Record<string, unknown> = { number: 'A-1' }) => ({
+    id: 'd1',
+    typeId: 't1',
+    typeName: 'Invoice',
+    formId: 'form1',
+    values,
+  });
+  const own = { id: 'form1', version: 1, definition };
+
+  function editSetup(form = own, values?: Record<string, unknown>) {
+    const base = setup();
+    const forEdit = vi.fn().mockResolvedValue(saved(values));
+    const updateValues = vi.fn().mockResolvedValue(true);
+    const byId = vi.fn().mockResolvedValue(form);
+    Object.assign(base.documents, { forEdit, updateValues });
+    Object.assign(base.forms, { byId });
+    return { ...base, forEdit, updateValues, byId };
+  }
+
+  it('answers the document with the form version it was created with, not the latest', async () => {
+    const { service, forms, forEdit } = editSetup();
+
+    expect(await service.editForm('u1', 'd1')).toEqual({
+      document: {
+        id: 'd1',
+        typeName: 'Invoice',
+        formVersion: 1,
+        values: { number: 'A-1' },
+      },
+      definition,
+      users: [],
+      lists: {},
+    });
+    expect(forEdit).toHaveBeenCalledWith('d1', 'c1');
+    expect(forms.latestPublished).not.toHaveBeenCalled();
+  });
+
+  it('offers users and list items for the fields of that version', async () => {
+    const { service, customLists } = editSetup(
+      { ...own, definition: withListField().definition },
+      { number: 'A-1' },
+    );
+
+    const result = await service.editForm('u1', 'd1');
+
+    expect(result.lists[LIST_ID]).toEqual([
+      { id: ITEM_1, name: 'Acme', code: 'A-1' },
+    ]);
+    expect(customLists.activeChoices).toHaveBeenCalledWith('c1', [LIST_ID]);
+  });
+
+  it('is forbidden for a user who cannot add documents', async () => {
+    const { service, users } = editSetup();
+    users.documentsAccessOf.mockResolvedValue(null);
+
+    await expect(service.editForm('u1', 'd1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(service.update('u1', 'd1', {})).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('is not found for a document of another client or without a type', async () => {
+    const { service, forEdit, updateValues } = editSetup();
+    forEdit.mockResolvedValue(null);
+
+    await expect(service.editForm('u1', 'd1')).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(service.update('u1', 'd1', { number: 'x' })).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(updateValues).not.toHaveBeenCalled();
+  });
+
+  it('saves the cleaned values with the form version of the document and who edited', async () => {
+    const { service, updateValues } = editSetup();
+
+    await service.update('u1', 'd1', { number: 'B-2', note: '' });
+
+    expect(updateValues).toHaveBeenCalledWith(
+      'd1',
+      'c1',
+      { number: 'B-2' },
+      'u1',
+    );
+  });
+
+  it('refuses a cleared required field', async () => {
+    const { service, updateValues } = editSetup();
+
+    expect(await errorsOf(service.update('u1', 'd1', { number: '' }))).toEqual([
+      expect.objectContaining({ errorCode: 'required', field: 'number' }),
+    ]);
+    expect(updateValues).not.toHaveBeenCalled();
+  });
+
+  it('refuses a key the form version does not have', async () => {
+    const { service } = editSetup();
+
+    expect(
+      await errorsOf(service.update('u1', 'd1', { number: 'A', zzz: 1 })),
+    ).toEqual([
+      expect.objectContaining({ errorCode: 'unknown-key', field: 'zzz' }),
+    ]);
+  });
+
+  it('saves a user that is no longer enabled when it did not change', async () => {
+    const { service, updateValues } = editSetup(
+      { ...own, definition: withUserField.definition },
+      { number: 'A-1', reviewer: U2 },
+    );
+
+    await service.update('u1', 'd1', { number: 'B-2', reviewer: U2 });
+
+    expect(updateValues).toHaveBeenCalled();
+  });
+
+  it('refuses changing a user field to someone who is not enabled', async () => {
+    const { service, updateValues } = editSetup(
+      { ...own, definition: withUserField.definition },
+      { number: 'A-1', reviewer: U1 },
+    );
+
+    expect(
+      await errorsOf(
+        service.update('u1', 'd1', { number: 'A-1', reviewer: U2 }),
+      ),
+    ).toEqual([
+      expect.objectContaining({ errorCode: 'invalid', field: 'reviewer' }),
+    ]);
+    expect(updateValues).not.toHaveBeenCalled();
+  });
+
+  it('saves a list item that was archived since when it did not change, and refuses choosing it', async () => {
+    const archived = 'c3333333-3333-4333-8333-333333333333';
+    const form = { ...own, definition: withListField().definition };
+    const unchanged = editSetup(form, { number: 'A-1', supplier: archived });
+
+    await unchanged.service.update('u1', 'd1', {
+      number: 'B-2',
+      supplier: archived,
+    });
+    expect(unchanged.updateValues).toHaveBeenCalled();
+
+    const changed = editSetup(form, { number: 'A-1', supplier: ITEM_1 });
+    expect(
+      await errorsOf(
+        changed.service.update('u1', 'd1', {
+          number: 'A-1',
+          supplier: archived,
+        }),
+      ),
+    ).toEqual([
+      expect.objectContaining({ errorCode: 'invalid', field: 'supplier' }),
+    ]);
+  });
+
+  it('is not found when the document disappears between reading and saving', async () => {
+    const { service, updateValues } = editSetup();
+    updateValues.mockResolvedValue(false);
+
+    await expect(service.update('u1', 'd1', { number: 'A' })).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});

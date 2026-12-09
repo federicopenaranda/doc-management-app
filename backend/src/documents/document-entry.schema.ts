@@ -28,3 +28,10 @@ export const entrySchema = z.strictObject({
 });
 
 export type EntryBody = z.infer<typeof entrySchema>;
+
+/** `PUT /documents/:id`: only the values; the original file is never changed by an edit. */
+export const updateSchema = z.strictObject({
+  values: z.record(z.string(), z.unknown()),
+});
+
+export type UpdateBody = z.infer<typeof updateSchema>;

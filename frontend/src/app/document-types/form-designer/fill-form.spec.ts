@@ -1,4 +1,4 @@
-import { buildFillForm, fillFormValues } from './fill-form';
+import { buildFillForm, fillFormPatch, fillFormValues } from './fill-form';
 import { newField } from './form-rules';
 import type { FieldType, FormDefinition, FormField } from './form.model';
 
@@ -99,5 +99,52 @@ describe('fillFormValues', () => {
     group.setValue({ [yes.key!]: false, [boxes.key!]: ['b'] });
 
     expect(fillFormValues(def, group)).toEqual({ [yes.key!]: false, [boxes.key!]: ['b'] });
+  });
+});
+
+describe('fillFormPatch', () => {
+  it('fills each control from the stored values, ignores unknown keys and leaves the form pristine', () => {
+    const text = field('text');
+    const note = field('text', { key: 'note' });
+    const def = form(text, note);
+    const group = buildFillForm(def);
+
+    fillFormPatch(def, group, { [text.key!]: 'hello', zzz: 'x' });
+
+    expect(group.value[text.key!]).toBe('hello');
+    expect(group.value[note.key!]).toBeNull();
+    expect(group.pristine).toBe(true);
+  });
+
+  it('shows a stored date-time in the local input format and sends it back unchanged', () => {
+    const when = field('datetime');
+    const def = form(when);
+    const group = buildFillForm(def);
+    // The format the form sends when it creates a document.
+    const iso = '2026-12-01T10:30:00.000Z';
+
+    fillFormPatch(def, group, { [when.key!]: iso });
+
+    expect(group.value[when.key!]).toMatch(/^2026-12-01T\d\d:30$/);
+    expect(fillFormValues(def, group)).toEqual({ [when.key!]: iso });
+  });
+
+  it('fills a date range and a multiple choice', () => {
+    const range = field('daterange');
+    const many = field('checkboxes', {
+      settings: { options: [{ value: 'a', label: 'A' }], minSelected: null, maxSelected: null },
+    });
+    const def = form(range, many);
+    const group = buildFillForm(def);
+
+    fillFormPatch(def, group, {
+      [range.key!]: { from: '2026-01-01', to: '2026-01-31' },
+      [many.key!]: ['a'],
+    });
+
+    expect(fillFormValues(def, group)).toEqual({
+      [range.key!]: { from: '2026-01-01', to: '2026-01-31' },
+      [many.key!]: ['a'],
+    });
   });
 });
