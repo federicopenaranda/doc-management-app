@@ -64,6 +64,9 @@ async function setup(type?: FormField['type']) {
 const field = (store: FormDesignerStore) => store.selectedField()!;
 const input = (name: RegExp) => screen.getByRole('textbox', { name }) as HTMLInputElement;
 
+// Opening a select of hundreds of countries is slow on a busy machine; the default 5 s timed out now and then.
+vi.setConfig({ testTimeout: 15_000 });
+
 describe('FieldSettings', () => {
   it('edits the label without changing the key, which is shown read-only', async () => {
     const { store } = await setup();
