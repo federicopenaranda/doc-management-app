@@ -337,6 +337,12 @@
     "field-type.list": "Lista personalizada",
     "3878884308536053934": "Campo personalizado",
     "form-problem.no-list": "Elige una lista",
-    "form-problem.list-unavailable": "La lista ya no está disponible"
+    "form-problem.list-unavailable": "La lista ya no está disponible",
+    "6418846808137145130": "Cargando el documento…",
+    "5570576414671930038": "Documento no encontrado",
+    "7335490201557153351": "No se pudo cargar el documento",
+    "99764686865461728": " Editar {$INTERPOLATION} ",
+    "7585826646011739428": "Editar",
+    "documents.edit-aria": "Editar {$type}"
   }
 }
