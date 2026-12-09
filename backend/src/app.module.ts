@@ -7,6 +7,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ClientsModule } from './clients/clients.module.js';
+import { CustomListsModule } from './custom-lists/custom-lists.module.js';
 import { DocumentTypesModule } from './document-types/document-types.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
@@ -35,6 +36,7 @@ import { buildPinoHttpOptions } from './logging/logger.config.js';
     UsersModule,
     ClientsModule,
     DocumentTypesModule,
+    CustomListsModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
   ],
   providers: [
