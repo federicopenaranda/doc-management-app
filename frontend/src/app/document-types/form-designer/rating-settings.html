@@ -1,0 +1,11 @@
+<mat-form-field>
+  <mat-label i18n>Stars</mat-label>
+  <input
+    matInput
+    type="number"
+    min="2"
+    max="10"
+    [value]="setting('max')"
+    (input)="setMax($event)"
+  />
+</mat-form-field>

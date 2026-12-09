@@ -117,6 +117,18 @@ export const FIELD_TYPE_INFO: readonly FieldTypeInfo[] = [
     icon: 'currency_exchange',
     group: 'lists',
   },
+  {
+    type: 'user',
+    label: $localize`:@@field-type.user:User`,
+    icon: 'person',
+    group: 'lists',
+  },
+  {
+    type: 'rating',
+    label: $localize`:@@field-type.rating:Rating`,
+    icon: 'star',
+    group: 'numbers',
+  },
   { type: 'file', label: $localize`:@@field-type.file:File`, icon: 'attach_file', group: 'other' },
   {
     type: 'heading',

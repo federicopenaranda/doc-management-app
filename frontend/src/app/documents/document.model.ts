@@ -26,6 +26,8 @@ export type PutFile = (
 export interface NewDocumentForm {
   type: { id: string; name: string };
   form: { id: string; version: number; definition: FormDefinition };
+  /** The enabled users of the client, for user fields. */
+  users: { id: string; name: string }[];
 }
 
 /** `POST /documents`. The file's sha256 lets the API refuse a file the client already has, before it is uploaded. */

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
+import { personName } from '../document-types/person-name.js';
 import type {
   UserRecord,
   UserSummary,
@@ -177,6 +178,18 @@ export class UsersRepository {
     return row
       ? { clientId: row.client_id, storageFolder: row.storage_folder }
       : null;
+  }
+
+  /** The users a document of this client can name in a user field: enabled and not archived, of that client only. */
+  async assignableOfClient(
+    clientId: string,
+  ): Promise<{ id: string; name: string }[]> {
+    if (!this.db) throw new Error('The database feature is not enabled');
+    const { rows } = await this.db.pool.query<{ id: string; name: string }>(
+      `SELECT users.id, ${personName('users')} AS name FROM users WHERE users.client_id = $1 AND users.is_active AND users.archived_at IS NULL ORDER BY name, users.id`,
+      [clientId],
+    );
+    return rows;
   }
 
   /** The rule for managing document types, in one place: the client of an active admin whose client is not disabled. */

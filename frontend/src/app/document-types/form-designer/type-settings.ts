@@ -43,6 +43,20 @@ export class NumberSettings extends SettingsBase {
   }
 }
 
+/** Rating: how many stars (2 to 10). */
+@Component({
+  selector: 'dms-rating-settings',
+  imports: [MatFormField, MatInput, MatLabel],
+  templateUrl: './rating-settings.html',
+})
+export class RatingSettings extends SettingsBase {
+  readonly field = input.required<FormField>();
+
+  protected setMax(event: Event): void {
+    this.set({ max: clampInt(this.value(event), 2, 10) ?? 5 });
+  }
+}
+
 /** Text and text area: min/max length. */
 @Component({
   selector: 'dms-text-settings',

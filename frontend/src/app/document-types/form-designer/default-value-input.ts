@@ -31,6 +31,7 @@ export class DefaultValueInput {
       case 'integer':
       case 'decimal':
       case 'money':
+      case 'rating':
         return 'number';
       case 'textarea':
         return 'textarea';

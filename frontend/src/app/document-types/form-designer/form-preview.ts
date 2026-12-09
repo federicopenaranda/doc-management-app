@@ -16,7 +16,7 @@ import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
 import { buildFillForm } from './fill-form';
-import type { FormDefinition, FormField, FormOption } from './form.model';
+import type { FormDefinition, FormField, FormOption, UserOption } from './form.model';
 import { isPredefined, predefinedOptions } from './predefined-lists';
 
 /**
@@ -48,6 +48,8 @@ import { isPredefined, predefinedOptions } from './predefined-lists';
 export class FormPreview {
   readonly definition = input.required<FormDefinition>();
   readonly form = input<FormGroup<Record<string, AbstractControl>> | null>(null);
+  /** Who a user field can pick (the client's enabled users); the designer has none. */
+  readonly users = input<UserOption[]>([]);
   private readonly locale = inject(LOCALE_ID);
   private readonly predefined = new Map<string, FormOption[]>();
 
@@ -88,7 +90,7 @@ export class FormPreview {
 
   /** Fields drawn without a mat-form-field show their problem below themselves. */
   protected outsideFormField(field: FormField): boolean {
-    return ['boolean', 'radio', 'checkboxes', 'daterange'].includes(field.type);
+    return ['boolean', 'radio', 'checkboxes', 'daterange', 'rating'].includes(field.type);
   }
 
   protected tabHasProblems(tabId: string): boolean {
@@ -108,6 +110,9 @@ export class FormPreview {
   }
 
   protected options(field: FormField): FormOption[] {
+    if (field.type === 'user') {
+      return this.users().map((u) => ({ value: u.id, label: u.name }));
+    }
     if (isPredefined(field.type)) {
       // Built once per type: a list has hundreds of names.
       const cached = this.predefined.get(field.type) ?? predefinedOptions(field.type, this.locale);
@@ -138,6 +143,21 @@ export class FormPreview {
       default:
         return 'text';
     }
+  }
+
+  protected stars(field: FormField): number[] {
+    return Array.from({ length: Number(field.settings['max'] ?? 5) }, (_, i) => i + 1);
+  }
+
+  protected starLabel(n: number, field: FormField): string {
+    return $localize`:@@preview.star-aria:${n}:n: of ${Number(field.settings['max'] ?? 5)}:max:`;
+  }
+
+  /** Picking the star that is already picked clears the rating. */
+  protected rate(field: FormField, n: number): void {
+    const c = this.control(field);
+    c.setValue(c.value === n ? null : n);
+    c.markAsTouched();
   }
 
   protected helpLabel(field: FormField): string {

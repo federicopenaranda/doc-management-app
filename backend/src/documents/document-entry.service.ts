@@ -16,6 +16,10 @@ import {
   valueProblems,
 } from '../document-types/forms/form-definition.js';
 import { FormsRepository } from '../document-types/forms/forms.repository.js';
+import type {
+  FormDefinition,
+  ValueProblem,
+} from '../document-types/forms/form.model.js';
 import type { UrlSigner } from '../uploads/upload.model.js';
 import { NOW } from '../uploads/now.js';
 import { URL_SIGNER } from '../uploads/url-signer.js';
@@ -26,6 +30,13 @@ import {
   DocumentsRepository,
   DuplicateFileError,
 } from './documents.repository.js';
+
+const userKeys = (def: FormDefinition) =>
+  def.tabs
+    .flatMap((t) => t.fields)
+    .filter((f) => f.type === 'user')
+    .map((f) => f.key!);
+const hasUserField = (def: FormDefinition) => userKeys(def).length > 0;
 
 const VALID_FOR_MS = 15 * 60 * 1000;
 const NOT_FOUND = 'Document type not found';
@@ -44,7 +55,7 @@ export class DocumentEntryService {
   ) {}
 
   async newForm(userId: string, typeId: string): Promise<NewDocumentForm> {
-    const { type, form } = await this.target(userId, typeId);
+    const { access, type, form } = await this.target(userId, typeId);
     return {
       type: { id: type.id, name: type.name },
       // A published form always has a version.
@@ -53,6 +64,9 @@ export class DocumentEntryService {
         version: form.version!,
         definition: form.definition,
       },
+      users: hasUserField(form.definition)
+        ? await this.users.assignableOfClient(access.clientId)
+        : [],
     };
   }
 
@@ -69,6 +83,12 @@ export class DocumentEntryService {
       });
     }
     const problems = valueProblems(form.definition, body.values);
+    await this.addUserProblems(
+      problems,
+      form.definition,
+      body.values,
+      access.clientId,
+    );
     if (problems.length > 0) {
       throw new BadRequestException({
         errors: problems.map((p) => ({
@@ -129,6 +149,27 @@ export class DocumentEntryService {
         },
       },
     };
+  }
+
+  /** A user field only takes an enabled user of the document's client (what the form offered). */
+  private async addUserProblems(
+    problems: ValueProblem[],
+    definition: FormDefinition,
+    values: Record<string, unknown>,
+    clientId: string,
+  ): Promise<void> {
+    const keys = userKeys(definition).filter(
+      (k) => !problems.some((p) => p.fieldKey === k) && values[k] != null,
+    );
+    if (keys.length === 0) return;
+    const allowed = new Set(
+      (await this.users.assignableOfClient(clientId)).map((u) => u.id),
+    );
+    for (const key of keys) {
+      if (!allowed.has(values[key] as string)) {
+        problems.push({ fieldKey: key, code: 'invalid' });
+      }
+    }
   }
 
   /** 409 naming the document that already holds this file, when there is one. */

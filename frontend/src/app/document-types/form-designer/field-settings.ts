@@ -15,6 +15,7 @@ import {
   DateSettings,
   FileSettings,
   NumberSettings,
+  RatingSettings,
   OptionsSettings,
   TextSettings,
 } from './type-settings';
@@ -35,6 +36,7 @@ import { problemText, textOrNull } from './settings-utils';
     MatLabel,
     MatSlideToggle,
     NumberSettings,
+    RatingSettings,
     OptionsSettings,
     TextSettings,
   ],
