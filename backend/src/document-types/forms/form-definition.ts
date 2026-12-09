@@ -114,6 +114,11 @@ const fieldSchema = z.discriminatedUnion('type', [
     }),
     z.null(),
   ),
+  // Predefined lists: the value is a code (ISO 3166 / IANA / ISO 639-1 / ISO 4217); the frontend draws the list.
+  valueField('country', noSettings, z.string()),
+  valueField('timezone', noSettings, z.string()),
+  valueField('language', noSettings, z.string()),
+  valueField('currency', noSettings, z.string()),
   // Layout only: no key, help, required or default; its text lives in settings.
   z.strictObject({
     id: z.string().regex(ID),
@@ -198,6 +203,19 @@ const optionValues = (s: Settings) =>
     ? (s.options as { value: string }[]).map((o) => o.value)
     : [];
 
+// shortcut: codes are checked against the runtime's CLDR/ICU data (no code lists shipped), upgrade to explicit lists if a runtime's data differs from the browser's.
+const known = (type: 'region' | 'language', code: string) =>
+  new Intl.DisplayNames('en', { type, fallback: 'none' }).of(code) !==
+  undefined;
+const validTimezone = (v: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** True when a (non-null) value obeys the field's type and settings. */
 export function valueIsValid(field: FormField, value: unknown): boolean {
   const s = field.settings;
@@ -280,6 +298,25 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
         within(value.length, s, 'minSelected', 'maxSelected')
       );
     }
+    case 'country':
+      return (
+        typeof value === 'string' &&
+        /^[A-Z]{2}$/.test(value) &&
+        known('region', value)
+      );
+    case 'language':
+      return (
+        typeof value === 'string' &&
+        /^[a-z]{2}$/.test(value) &&
+        known('language', value)
+      );
+    case 'timezone':
+      return typeof value === 'string' && validTimezone(value);
+    case 'currency':
+      return (
+        typeof value === 'string' &&
+        Intl.supportedValuesOf('currency').includes(value)
+      );
     default:
       return false;
   }

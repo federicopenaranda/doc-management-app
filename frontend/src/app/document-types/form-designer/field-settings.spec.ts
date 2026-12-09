@@ -165,4 +165,14 @@ describe('FieldSettings', () => {
     await fireEvent.input(defaultInput, { target: { value: '' } });
     expect(field(store).default).toBeNull();
   });
+
+  it('sets a default from a predefined list, with no options to design', async () => {
+    const { store } = await setup('country');
+
+    expect(screen.queryByRole('button', { name: /add option/i })).toBeNull();
+    await fireEvent.click(screen.getByRole('combobox', { name: /default value/i }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Bolivia' }));
+
+    expect(field(store).default).toBe('BO');
+  });
 });

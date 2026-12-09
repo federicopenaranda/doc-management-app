@@ -38,6 +38,10 @@ const SETTINGS: Record<FieldType, Record<string, unknown>> = {
   },
   file: { accept: ['any'], maxSizeMb: 10, maxFiles: 1 },
   heading: { text: 'Section' },
+  country: {},
+  timezone: {},
+  language: {},
+  currency: {},
 };
 
 let n = 0;
@@ -134,6 +138,11 @@ describe('publishProblems', () => {
     ['a phone default with letters', field('phone', { default: '555-ABCD' }), 'bad-default'],
     ['a phone default with too few digits', field('phone', { default: '(+1) 2' }), 'bad-default'],
     ['an impossible date default', field('date', { default: '2026-02-30' }), 'bad-default'],
+    ['an unknown country default', field('country', { default: 'ZZZ' }), 'bad-default'],
+    ['a lowercase country default', field('country', { default: 'bo' }), 'bad-default'],
+    ['an unknown timezone default', field('timezone', { default: 'Mars/Base' }), 'bad-default'],
+    ['an unknown language default', field('language', { default: 'xx' }), 'bad-default'],
+    ['an unknown currency default', field('currency', { default: 'XXQ' }), 'bad-default'],
     ['a time default out of range', field('time', { default: '24:00' }), 'bad-default'],
     [
       'a datetime default without Z',
@@ -179,6 +188,10 @@ describe('publishProblems', () => {
       field('datetime', { default: '2026-11-30T14:05:00Z' }),
       field('daterange', { default: { from: '2026-01-01', to: '2026-01-01' } }),
       field('checkboxes', { default: ['a'] }),
+      field('country', { default: 'BO' }),
+      field('timezone', { default: 'America/La_Paz' }),
+      field('language', { default: 'es' }),
+      field('currency', { default: 'BOB' }),
     ];
 
     expect(codes(form(...ok))).toEqual([]);
@@ -212,6 +225,7 @@ describe('valueIsValid', () => {
   it('rejects a value of the wrong kind', () => {
     expect(valueIsValid(field('integer'), 1.5)).toBe(false);
     expect(valueIsValid(field('boolean'), 'yes')).toBe(false);
+    expect(valueIsValid(field('country'), ['BO'])).toBe(false);
   });
 });
 

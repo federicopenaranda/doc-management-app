@@ -1,6 +1,6 @@
 import type { FieldType } from './form.model';
 
-export type FieldGroup = 'choices' | 'numbers' | 'text' | 'dates' | 'other';
+export type FieldGroup = 'choices' | 'numbers' | 'text' | 'dates' | 'lists' | 'other';
 
 export interface FieldTypeInfo {
   type: FieldType;
@@ -93,6 +93,30 @@ export const FIELD_TYPE_INFO: readonly FieldTypeInfo[] = [
     icon: 'date_range',
     group: 'dates',
   },
+  {
+    type: 'country',
+    label: $localize`:@@field-type.country:Country`,
+    icon: 'flag',
+    group: 'lists',
+  },
+  {
+    type: 'timezone',
+    label: $localize`:@@field-type.timezone:Timezone`,
+    icon: 'public',
+    group: 'lists',
+  },
+  {
+    type: 'language',
+    label: $localize`:@@field-type.language:Language`,
+    icon: 'translate',
+    group: 'lists',
+  },
+  {
+    type: 'currency',
+    label: $localize`:@@field-type.currency:Currency`,
+    icon: 'currency_exchange',
+    group: 'lists',
+  },
   { type: 'file', label: $localize`:@@field-type.file:File`, icon: 'attach_file', group: 'other' },
   {
     type: 'heading',
@@ -107,6 +131,7 @@ export const FIELD_GROUPS: readonly { group: FieldGroup; label: string }[] = [
   { group: 'numbers', label: $localize`:@@field-group.numbers:Numbers` },
   { group: 'text', label: $localize`:@@field-group.text:Text` },
   { group: 'dates', label: $localize`:@@field-group.dates:Dates` },
+  { group: 'lists', label: $localize`:@@field-group.lists:Predefined lists` },
   { group: 'other', label: $localize`:@@field-group.other:Other` },
 ];
 

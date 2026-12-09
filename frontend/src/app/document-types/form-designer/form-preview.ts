@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
 import {
   ReactiveFormsModule,
   type AbstractControl,
@@ -17,6 +17,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
 import { buildFillForm } from './fill-form';
 import type { FormDefinition, FormField, FormOption } from './form.model';
+import { isPredefined, predefinedOptions } from './predefined-lists';
 
 /**
  * A form as someone filling it in sees it. Without `form` it is the designer's read-only preview; with one (from
@@ -47,6 +48,8 @@ import type { FormDefinition, FormField, FormOption } from './form.model';
 export class FormPreview {
   readonly definition = input.required<FormDefinition>();
   readonly form = input<FormGroup<Record<string, AbstractControl>> | null>(null);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly predefined = new Map<string, FormOption[]>();
 
   /** The preview draws from a disabled copy, so both modes share one template. */
   protected readonly group = computed(() => {
@@ -105,6 +108,12 @@ export class FormPreview {
   }
 
   protected options(field: FormField): FormOption[] {
+    if (isPredefined(field.type)) {
+      // Built once per type: a list has hundreds of names.
+      const cached = this.predefined.get(field.type) ?? predefinedOptions(field.type, this.locale);
+      this.predefined.set(field.type, cached);
+      return cached;
+    }
     return (field.settings['options'] ?? []) as FormOption[];
   }
 

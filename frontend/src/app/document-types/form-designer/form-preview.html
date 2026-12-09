@@ -45,19 +45,19 @@
               </mat-slide-toggle>
             }
             @case ('select') {
-              <mat-form-field class="w-full">
-                <mat-label>{{ field.label }}</mat-label>
-                <mat-select [formControl]="control(field)" [required]="field.required">
-                  @for (o of options(field); track o.value) {
-                    <mat-option [value]="o.value">{{ o.label }}</mat-option>
-                  }
-                </mat-select>
-                @if (problem(field)) {
-                  <mat-error
-                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
-                  /></mat-error>
-                }
-              </mat-form-field>
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
+            @case ('country') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
+            @case ('timezone') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
+            @case ('language') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
+            @case ('currency') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
             }
             @case ('multiselect') {
               <mat-form-field class="w-full">
@@ -198,4 +198,20 @@
   } @else {
     <ng-container i18n="@@fill.invalid">This value is not valid for this field</ng-container>
   }
+</ng-template>
+
+<ng-template #selectField let-field>
+  <mat-form-field class="w-full">
+    <mat-label>{{ field.label }}</mat-label>
+    <mat-select [formControl]="control(field)" [required]="field.required">
+      @for (o of options(field); track o.value) {
+        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+      }
+    </mat-select>
+    @if (problem(field)) {
+      <mat-error
+        ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+      /></mat-error>
+    }
+  </mat-form-field>
 </ng-template>

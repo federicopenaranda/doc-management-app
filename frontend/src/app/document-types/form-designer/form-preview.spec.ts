@@ -74,6 +74,22 @@ describe('FormPreview', () => {
     expect(screen.getByText(/not available yet/i)).toBeTruthy();
   });
 
+  it('draws a predefined list as a select with the list as options and stores the code', async () => {
+    const country = newField('country', new Set(), 'Country of issue');
+    const def: FormDefinition = {
+      schemaVersion: 1,
+      tabs: [{ id: 't_a', label: 'General', fields: [country] }],
+      conditions: [],
+    };
+    const form = buildFillForm(def);
+    await render(FormPreview, { inputs: { definition: def, form } });
+
+    await fireEvent.click(await screen.findByRole('combobox', { name: /country of issue/i }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Bolivia' }));
+
+    expect(form.value[country.key!]).toBe('BO');
+  });
+
   describe('filling in (with a form)', () => {
     it('enables the inputs and writes what is typed into the form, by key', async () => {
       const form = buildFillForm(definition);

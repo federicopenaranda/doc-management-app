@@ -47,6 +47,18 @@ const validUrl = (v: string) => {
 const optionValues = (s: Settings) =>
   Array.isArray(s['options']) ? (s['options'] as { value: string }[]).map((o) => o.value) : [];
 
+// The same checks as the backend: codes are validated against the runtime's own CLDR/ICU data.
+const known = (type: 'region' | 'language', code: string) =>
+  new Intl.DisplayNames('en', { type, fallback: 'none' }).of(code) !== undefined;
+const validTimezone = (v: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** True when a (non-null) value obeys the field's type and settings. */
 export function valueIsValid(field: FormField, value: unknown): boolean {
   const s = field.settings;
@@ -121,6 +133,14 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
         within(value.length, s, 'minSelected', 'maxSelected')
       );
     }
+    case 'country':
+      return typeof value === 'string' && /^[A-Z]{2}$/.test(value) && known('region', value);
+    case 'language':
+      return typeof value === 'string' && /^[a-z]{2}$/.test(value) && known('language', value);
+    case 'timezone':
+      return typeof value === 'string' && validTimezone(value);
+    case 'currency':
+      return typeof value === 'string' && Intl.supportedValuesOf('currency').includes(value);
     default:
       return false;
   }
@@ -267,6 +287,10 @@ const DEFAULT_SETTINGS: Record<FieldType, () => Record<string, unknown>> = {
   }),
   file: () => ({ accept: ['any'], maxSizeMb: 10, maxFiles: 1 }),
   heading: () => ({ text: '' }),
+  country: () => ({}),
+  timezone: () => ({}),
+  language: () => ({}),
+  currency: () => ({}),
 };
 
 /** A new field of a type with the given label, its key made from the label avoiding `taken`. */
