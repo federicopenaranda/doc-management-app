@@ -3,6 +3,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { personName } from '../document-types/person-name.js';
 import type {
   DocumentSummary,
+  EditableDocument,
   LandedFile,
   LandedResult,
   NewEntry,
@@ -146,5 +147,46 @@ export class DocumentsRepository {
       [id, clientId],
     );
     return rows[0]?.storage_path ?? null;
+  }
+
+  /** A document of the client that has a type and a form version (older uploads have none); null otherwise. */
+  async forEdit(
+    id: string,
+    clientId: string,
+  ): Promise<EditableDocument | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      type_id: string;
+      type_name: string;
+      form_id: string;
+      values: Record<string, unknown>;
+    }>(
+      'SELECT d.id, t.id AS type_id, t.name AS type_name, d.client_doc_type_form_id AS form_id, d."values" FROM documents d JOIN client_doc_type t ON t.id = d.client_doc_type_id WHERE d.id = $1 AND d.client_id = $2 AND d.client_doc_type_form_id IS NOT NULL',
+      [id, clientId],
+    );
+    const row = rows[0];
+    return row
+      ? {
+          id: row.id,
+          typeId: row.type_id,
+          typeName: row.type_name,
+          formId: row.form_id,
+          values: row.values,
+        }
+      : null;
+  }
+
+  /** Replaces the values of a document of the client; the original file and its hash are never touched. */
+  async updateValues(
+    id: string,
+    clientId: string,
+    values: Record<string, unknown>,
+    userId: string,
+  ): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'UPDATE documents SET "values" = $3, updated_by = $4, updated_at = now() WHERE id = $1 AND client_id = $2',
+      [id, clientId, JSON.stringify(values), userId],
+    );
+    return (rowCount ?? 0) > 0;
   }
 }

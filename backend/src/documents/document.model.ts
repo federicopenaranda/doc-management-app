@@ -35,6 +35,16 @@ export interface NewDocumentForm {
   lists: Record<string, ListChoice[]>;
 }
 
+/** A saved document with a type, as the edit page needs it. */
+export interface EditableDocument {
+  id: string;
+  typeId: string;
+  typeName: string;
+  /** The form version the document was created with. */
+  formId: string;
+  values: Record<string, unknown>;
+}
+
 /** A saved document, plus the signed PUT for its file when one was announced. */
 export interface CreatedDocument {
   id: string;

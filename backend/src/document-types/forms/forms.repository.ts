@@ -63,6 +63,13 @@ export class FormsRepository {
     );
   }
 
+  /** One version by id, whatever its status (a document keeps the version it was created with). */
+  async byId(id: string): Promise<Form | null> {
+    return this.one(`${selectFrom('client_doc_type_form')} WHERE f.id = $1`, [
+      id,
+    ]);
+  }
+
   async latestPublished(typeId: string): Promise<Form | null> {
     return this.one(
       `${selectFrom('client_doc_type_form')} WHERE f.client_doc_type_id = $1 AND f.status = 'published' ORDER BY f.version DESC LIMIT 1`,
