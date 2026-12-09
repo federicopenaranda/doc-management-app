@@ -18,7 +18,17 @@ export const routes: Routes = [
       },
       {
         path: 'documents',
-        loadComponent: () => import('./documents/documents-page').then((m) => m.DocumentsPage),
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./documents/documents-page').then((m) => m.DocumentsPage),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () =>
+              import('./documents/document-edit-page').then((m) => m.DocumentEditPage),
+          },
+        ],
       },
       {
         path: 'document-types',

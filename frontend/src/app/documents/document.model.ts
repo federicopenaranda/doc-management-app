@@ -45,3 +45,11 @@ export interface CreatedDocument {
   id: string;
   upload: { url: string; headers: Record<string, string> } | null;
 }
+
+/** What the edit page loads: the document, the form version it was created with, and who/what its fields can pick. */
+export interface EditDocumentForm {
+  document: { id: string; typeName: string; formVersion: number; values: Record<string, unknown> };
+  definition: FormDefinition;
+  users: { id: string; name: string }[];
+  lists: Record<string, { id: string; name: string; code: string | null }[]>;
+}

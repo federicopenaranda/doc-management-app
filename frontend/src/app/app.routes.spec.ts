@@ -74,6 +74,14 @@ describe('routes', () => {
     }
   });
 
+  it('loads the edit page of a document lazily', () => {
+    const shell = routes.find((r) => r.children?.some((c) => c.path === 'documents'));
+    const documents = shell!.children!.find((r) => r.path === 'documents')!;
+    const edit = (documents.children ?? []).find((r) => r.path === ':id/edit');
+
+    expect(edit?.loadComponent).toBeTypeOf('function');
+  });
+
   it('lazy loads the home page at the root, the page after login', async () => {
     const harness = await setup();
 
