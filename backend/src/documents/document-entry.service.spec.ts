@@ -11,6 +11,7 @@ import type { Env } from '../config/env.validation.js';
 import type { DocumentTypesRepository } from '../document-types/document-types.repository.js';
 import type { FormsRepository } from '../document-types/forms/forms.repository.js';
 import type { FormDefinition } from '../document-types/forms/form.model.js';
+import type { CustomListsRepository } from '../custom-lists/custom-lists.repository.js';
 import type { UrlSigner } from '../uploads/upload.model.js';
 import { DocumentEntryService } from './document-entry.service.js';
 import {
@@ -53,6 +54,29 @@ const definition: FormDefinition = {
   conditions: [],
 };
 const published = { id: 'form2', version: 2, definition };
+const listFieldOf = (required: boolean) => ({
+  id: 'f_4',
+  key: 'supplier',
+  type: 'list' as const,
+  label: 'Supplier',
+  helpText: null,
+  required,
+  default: null,
+  applyToCreated: false,
+  settings: { listId: LIST_ID },
+});
+const withListField = (required = false) => ({
+  ...published,
+  definition: {
+    ...definition,
+    tabs: [
+      {
+        ...definition.tabs[0]!,
+        fields: [...definition.tabs[0]!.fields, listFieldOf(required)],
+      },
+    ],
+  },
+});
 const withUserField = {
   ...published,
   definition: {
@@ -81,6 +105,10 @@ const withUserField = {
 const NOW = new Date('2026-12-01T10:00:00Z');
 const U1 = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
 const U2 = '9a7c1d2e-8b3f-4c5a-a1b2-0d9e8f7a6b5c';
+const LIST_ID = '5c1e7a90-2b4d-4e6f-8a3c-1d9b0e7f2a64';
+const OTHER_LIST_ID = '7d2f8b01-3c5e-4f70-9b4d-2e0c1f8a3b75';
+const ITEM_1 = 'a1111111-1111-4111-8111-111111111111';
+const ITEM_2 = 'b2222222-2222-4222-8222-222222222222';
 const SHA = 'c'.repeat(64);
 
 function setup() {
@@ -91,6 +119,12 @@ function setup() {
     assignableOfClient: vi
       .fn()
       .mockResolvedValue([{ id: U1, name: 'Ana Pérez' }]),
+  };
+  const customLists = {
+    activeChoices: vi.fn().mockResolvedValue({
+      [LIST_ID]: [{ id: ITEM_1, name: 'Acme', code: 'A-1' }],
+      [OTHER_LIST_ID]: [{ id: ITEM_2, name: 'Beta', code: null }],
+    }),
   };
   const types = {
     forEntry: vi
@@ -112,8 +146,9 @@ function setup() {
     { sign } as unknown as UrlSigner,
     { get: () => 'bucket-1' } as unknown as ConfigService<Env, true>,
     () => NOW,
+    customLists as unknown as CustomListsRepository,
   );
-  return { service, users, types, forms, documents, sign };
+  return { service, users, types, forms, documents, sign, customLists };
 }
 
 const body = (over: object = {}) => ({
@@ -131,14 +166,16 @@ const errorsOf = async (promise: Promise<unknown>) => {
 
 describe('DocumentEntryService.newForm', () => {
   it('returns the type and its latest published version', async () => {
-    const { service, types, users } = setup();
+    const { service, types, users, customLists } = setup();
 
     expect(await service.newForm('u1', 't1')).toEqual({
       type: { id: 't1', name: 'Invoice' },
       form: { id: 'form2', version: 2, definition },
       users: [],
+      lists: {},
     });
     expect(users.assignableOfClient).not.toHaveBeenCalled();
+    expect(customLists.activeChoices).not.toHaveBeenCalled();
     expect(types.forEntry).toHaveBeenCalledWith('c1', 't1');
   });
 
@@ -150,6 +187,21 @@ describe('DocumentEntryService.newForm', () => {
 
     expect(result.users).toEqual([{ id: U1, name: 'Ana Pérez' }]);
     expect(users.assignableOfClient).toHaveBeenCalledWith('c1');
+  });
+
+  it('returns the active items of the lists the form uses', async () => {
+    const { service, forms, customLists } = setup();
+    forms.latestPublished.mockResolvedValue(withListField());
+    customLists.activeChoices.mockResolvedValue({
+      [LIST_ID]: [{ id: ITEM_1, name: 'Acme', code: 'A-1' }],
+    });
+
+    const result = await service.newForm('u1', 't1');
+
+    expect(result.lists).toEqual({
+      [LIST_ID]: [{ id: ITEM_1, name: 'Acme', code: 'A-1' }],
+    });
+    expect(customLists.activeChoices).toHaveBeenCalledWith('c1', [LIST_ID]);
   });
 
   it('refuses a viewer (403)', async () => {
@@ -180,6 +232,57 @@ describe('DocumentEntryService.newForm', () => {
     await expect(service.create('u1', body())).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('DocumentEntryService.create with a list field', () => {
+  const values = (supplier: string) => ({ number: 'A-1', supplier });
+
+  it("saves an item of the field's list", async () => {
+    const { service, forms, documents, customLists } = setup();
+    forms.latestPublished.mockResolvedValue(withListField());
+
+    await service.create('u1', body({ values: values(ITEM_1) }));
+
+    expect(customLists.activeChoices).toHaveBeenCalledWith('c1', [LIST_ID]);
+    expect(documents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ values: { number: 'A-1', supplier: ITEM_1 } }),
+    );
+  });
+
+  it.each([
+    ['an item of another list', ITEM_2],
+    ['an archived or unknown item', 'c3333333-3333-4333-8333-333333333333'],
+    ['something that is not an id', 'acme'],
+  ])('refuses %s as invalid and saves nothing', async (_name, value) => {
+    const { service, forms, documents } = setup();
+    forms.latestPublished.mockResolvedValue(withListField());
+
+    expect(
+      await errorsOf(service.create('u1', body({ values: values(value) }))),
+    ).toEqual([
+      expect.objectContaining({ errorCode: 'invalid', field: 'supplier' }),
+    ]);
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts no value for an optional list field without asking for items', async () => {
+    const { service, forms, documents, customLists } = setup();
+    forms.latestPublished.mockResolvedValue(withListField());
+
+    await service.create('u1', body());
+
+    expect(documents.create).toHaveBeenCalled();
+    expect(customLists.activeChoices).not.toHaveBeenCalled();
+  });
+
+  it('asks for a value when the list field is required', async () => {
+    const { service, forms } = setup();
+    forms.latestPublished.mockResolvedValue(withListField(true));
+
+    expect(await errorsOf(service.create('u1', body()))).toEqual([
+      expect.objectContaining({ errorCode: 'required', field: 'supplier' }),
+    ]);
   });
 });
 

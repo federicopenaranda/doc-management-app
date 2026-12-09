@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { UsersRepository } from '../auth/users.repository.js';
 import type { Env } from '../config/env.validation.js';
+import { CustomListsRepository } from '../custom-lists/custom-lists.repository.js';
 import { DocumentTypesRepository } from '../document-types/document-types.repository.js';
 import {
   cleanValues,
@@ -37,6 +38,12 @@ const userKeys = (def: FormDefinition) =>
     .filter((f) => f.type === 'user')
     .map((f) => f.key!);
 const hasUserField = (def: FormDefinition) => userKeys(def).length > 0;
+/** The list fields of a form: the key of each value and the list it picks from. */
+const listFields = (def: FormDefinition) =>
+  def.tabs
+    .flatMap((t) => t.fields)
+    .filter((f) => f.type === 'list' && typeof f.settings.listId === 'string')
+    .map((f) => ({ key: f.key!, listId: f.settings.listId as string }));
 
 const VALID_FOR_MS = 15 * 60 * 1000;
 const NOT_FOUND = 'Document type not found';
@@ -52,6 +59,7 @@ export class DocumentEntryService {
     @Inject(URL_SIGNER) private readonly signer: UrlSigner,
     private readonly config: ConfigService<Env, true>,
     @Inject(NOW) private readonly now: () => Date,
+    private readonly customLists: CustomListsRepository,
   ) {}
 
   async newForm(userId: string, typeId: string): Promise<NewDocumentForm> {
@@ -67,6 +75,7 @@ export class DocumentEntryService {
       users: hasUserField(form.definition)
         ? await this.users.assignableOfClient(access.clientId)
         : [],
+      lists: await this.listChoices(access.clientId, form.definition),
     };
   }
 
@@ -84,6 +93,12 @@ export class DocumentEntryService {
     }
     const problems = valueProblems(form.definition, body.values);
     await this.addUserProblems(
+      problems,
+      form.definition,
+      body.values,
+      access.clientId,
+    );
+    await this.addListProblems(
       problems,
       form.definition,
       body.values,
@@ -167,6 +182,35 @@ export class DocumentEntryService {
     );
     for (const key of keys) {
       if (!allowed.has(values[key] as string)) {
+        problems.push({ fieldKey: key, code: 'invalid' });
+      }
+    }
+  }
+
+  /** What each list field of the form can pick: the active items of its list; no lookup when the form has no list field. */
+  private async listChoices(
+    clientId: string,
+    definition: FormDefinition,
+  ): Promise<NewDocumentForm['lists']> {
+    const ids = [...new Set(listFields(definition).map((f) => f.listId))];
+    return ids.length > 0 ? this.customLists.activeChoices(clientId, ids) : {};
+  }
+
+  /** A list field only takes an active item of its own list (what the form offered). */
+  private async addListProblems(
+    problems: ValueProblem[],
+    definition: FormDefinition,
+    values: Record<string, unknown>,
+    clientId: string,
+  ): Promise<void> {
+    const fields = listFields(definition).filter(
+      (f) =>
+        !problems.some((p) => p.fieldKey === f.key) && values[f.key] != null,
+    );
+    if (fields.length === 0) return;
+    const choices = await this.listChoices(clientId, definition);
+    for (const { key, listId } of fields) {
+      if (!(choices[listId] ?? []).some((c) => c.id === values[key])) {
         problems.push({ fieldKey: key, code: 'invalid' });
       }
     }
