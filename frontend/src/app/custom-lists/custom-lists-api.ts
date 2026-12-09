@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../api-url';
@@ -21,6 +21,13 @@ export class CustomListsApi {
 
   list(): Promise<CustomList[]> {
     return firstValueFrom(this.http.get<CustomList[]>(this.url()));
+  }
+
+  /** From the list (the API has no single-list endpoint); rejects with a 404 when the list is not there. */
+  async get(id: string): Promise<CustomList> {
+    const found = (await this.list()).find((l) => l.id === id);
+    if (!found) throw new HttpErrorResponse({ status: 404 });
+    return found;
   }
 
   create(input: CustomListInput): Promise<CustomList> {

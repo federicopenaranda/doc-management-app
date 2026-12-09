@@ -42,6 +42,17 @@ describe('CustomListsApi', () => {
     expect(await result).toEqual([suppliers]);
   });
 
+  it('gets one list from the list, rejecting with a 404 when it is not there', async () => {
+    const { api, http } = setup();
+    const found = api.get('l1');
+    http.expectOne(`${API}/custom-lists`).flush([suppliers]);
+    expect(await found).toEqual(suppliers);
+
+    const missing = api.get('l9');
+    http.expectOne(`${API}/custom-lists`).flush([suppliers]);
+    await expect(missing).rejects.toMatchObject({ status: 404 });
+  });
+
   it('creates and updates a list with its name', async () => {
     const { api, http } = setup();
 

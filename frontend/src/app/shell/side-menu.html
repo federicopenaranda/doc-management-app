@@ -40,6 +40,16 @@
         <span i18n>Document Types</span>
       </a>
     }
+    @if (canManageDocTypes()) {
+      <a
+        routerLink="/document-types/custom-fields"
+        (click)="closed.emit()"
+        class="flex items-center gap-2 rounded-md py-1 pr-2 pl-8 text-left hover:bg-(--mat-sys-surface-container-high)"
+      >
+        <mat-icon fontIcon="tune" />
+        <span i18n>Custom fields</span>
+      </a>
+    }
     <a
       routerLink="/users"
       (click)="closed.emit()"
