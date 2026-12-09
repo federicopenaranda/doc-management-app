@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time (and safe to repeat) database setup, run by the owner as the built-in `postgres` admin:
-// creates the pgvector extension, the `prueba` test table, the `users` table and the `refresh_tokens` table, and
-// gives the backend's IAM user the access it needs (read and write prueba, read/add/update users, read/add/update refresh_tokens).
+// creates the pgvector extension, the `users` table and the `refresh_tokens` table, and
+// gives the backend's IAM user the access it needs (read/add/update users, read/add/update refresh_tokens).
 //
 //   DB_ADMIN_PASSWORD=... npm run db:bootstrap -- \
 //     --instance <project>:<region>:<instance> --iam-user <service-account-email-without-.gserviceaccount.com>
@@ -30,12 +30,6 @@ export function bootstrapStatements(iamUser) {
   }
   return [
     'CREATE EXTENSION IF NOT EXISTS vector',
-    `CREATE TABLE IF NOT EXISTS prueba (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  mensaje text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-)`,
-    `GRANT SELECT, INSERT ON prueba TO ${quoteIdent(iamUser)}`,
     // App users. Passwords are stored only as scrypt hashes (see src/auth/password.ts).
     `CREATE TABLE IF NOT EXISTS users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -183,7 +177,6 @@ export function bootstrapStatements(iamUser) {
     'ALTER TABLE documents ALTER COLUMN uploaded_by DROP NOT NULL',
     // The same file is stored once per client (duplicates are refused before the upload).
     'CREATE UNIQUE INDEX IF NOT EXISTS documents_client_sha256_key ON documents (client_id, sha256) WHERE sha256 IS NOT NULL',
-    `INSERT INTO prueba (mensaje) SELECT 'hola desde db:bootstrap' WHERE NOT EXISTS (SELECT 1 FROM prueba)`,
   ];
 }
 

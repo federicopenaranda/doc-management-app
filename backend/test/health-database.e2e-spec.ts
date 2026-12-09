@@ -36,7 +36,7 @@ describe('GET /health/database (e2e)', () => {
     await app.close();
   });
 
-  it('reads the prueba table and answers ok when the database works', async () => {
+  it('runs a trivial query and answers ok when the database works', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     const app = await createApp(true, query);
 
@@ -45,7 +45,7 @@ describe('GET /health/database (e2e)', () => {
       .expect(200);
 
     expect(response.body.status).toBe('ok');
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('prueba'));
+    expect(query).toHaveBeenCalledWith('SELECT 1');
     await app.close();
   });
 

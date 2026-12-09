@@ -119,7 +119,7 @@ gcloud sql instances patch dms-postgres --activation-policy=ALWAYS --project doc
 `github-deployer` needs `roles/cloudsql.admin` on the project (granted by hand, like the other deploy roles).
 
 The backend service gets `DATABASE_ENABLED` (feature flag), `CLOUD_SQL_INSTANCE`, `DB_NAME` and `DB_USER`, and exposes `GET /health/database`
-(a read of the `prueba` table; 503 while the instance is stopped, 404 while the flag is off). `GET /health` is not affected.
+(a trivial `SELECT 1`; 503 while the instance is stopped, 404 while the flag is off). `GET /health` is not affected.
 
 ### One-time database setup
 

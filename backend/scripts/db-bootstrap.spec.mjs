@@ -10,28 +10,14 @@ describe('quoteIdent', () => {
 describe('bootstrapStatements', () => {
   const iamUser = 'backend-run@doc-management-sandbox.iam';
   const sql = bootstrapStatements(iamUser);
-  const table = sql.find((s) =>
-    s.includes('CREATE TABLE IF NOT EXISTS prueba'),
-  );
   const users = sql.find((s) => s.includes('CREATE TABLE IF NOT EXISTS users'));
 
-  it('creates the vector extension and the prueba table only when missing (safe to run twice)', () => {
+  it('creates the vector extension only when missing (safe to run twice)', () => {
     expect(sql).toContain('CREATE EXTENSION IF NOT EXISTS vector');
-    expect(table).toMatch(/CREATE TABLE IF NOT EXISTS prueba/);
   });
 
-  it('gives prueba an identity id, a required message and a creation time', () => {
-    expect(table).toMatch(/id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY/);
-    expect(table).toMatch(/mensaje text NOT NULL/);
-    expect(table).toMatch(/created_at timestamptz NOT NULL DEFAULT now\(\)/);
-  });
-
-  it('lets only the backend identity read and write prueba, with the name quoted', () => {
-    const grant = sql.find(
-      (s) => s.startsWith('GRANT') && s.includes('ON prueba'),
-    );
-
-    expect(grant).toBe(`GRANT SELECT, INSERT ON prueba TO "${iamUser}"`);
+  it('no longer creates, grants or fills the old prueba test table', () => {
+    expect(sql.filter((s) => s.includes('prueba'))).toEqual([]);
   });
 
   it('creates the users table: uuid id, required email and password hash, active flag, creation time', () => {
@@ -300,12 +286,6 @@ describe('bootstrapStatements', () => {
     });
   });
 
-  it('inserts one starter row only when the table is empty', () => {
-    const insert = sql.find((s) => s.startsWith('INSERT INTO prueba'));
-
-    expect(insert).toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM prueba\)/);
-  });
-
   describe('roles', () => {
     const roles = sql.find((s) =>
       s.includes('CREATE TABLE IF NOT EXISTS roles'),
@@ -477,7 +457,7 @@ describe('bootstrapStatements', () => {
   });
 
   it('refuses a user name with a quote or a semicolon', () => {
-    expect(() => bootstrapStatements('x";DROP TABLE prueba;--')).toThrow(
+    expect(() => bootstrapStatements('x";DROP TABLE users;--')).toThrow(
       'DB user',
     );
   });
