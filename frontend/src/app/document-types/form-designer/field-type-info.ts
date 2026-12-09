@@ -129,6 +129,12 @@ export const FIELD_TYPE_INFO: readonly FieldTypeInfo[] = [
     icon: 'star',
     group: 'numbers',
   },
+  {
+    type: 'list',
+    label: $localize`:@@field-type.list:Custom list`,
+    icon: 'list_alt',
+    group: 'lists',
+  },
   { type: 'file', label: $localize`:@@field-type.file:File`, icon: 'attach_file', group: 'other' },
   {
     type: 'heading',

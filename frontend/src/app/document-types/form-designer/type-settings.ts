@@ -1,9 +1,12 @@
-import { Component, computed, inject, input, type InputSignal } from '@angular/core';
+import { Component, computed, inject, input, signal, type InputSignal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { CustomListsApi } from '../../custom-lists/custom-lists-api';
+import type { CustomList } from '../../custom-lists/custom-list.model';
 import { FormDesignerStore } from './form-designer.store';
 import { FILE_KINDS, type FileKind, type FormField, type FormOption } from './form.model';
 import { clampInt, fromLocalInput, numberOrNull, textOrNull, toLocalInput } from './settings-utils';
@@ -40,6 +43,34 @@ export class NumberSettings extends SettingsBase {
 
   protected setCurrency(event: Event): void {
     this.set({ currency: textOrNull(this.value(event).toUpperCase().slice(0, 3)) });
+  }
+}
+
+/** Custom list: which of the client's lists the field picks from. */
+@Component({
+  selector: 'dms-list-settings',
+  imports: [MatFormField, MatLabel, MatOption, MatSelect],
+  templateUrl: './list-settings.html',
+})
+export class ListSettings extends SettingsBase {
+  readonly field = input.required<FormField>();
+  private readonly api = inject(CustomListsApi);
+
+  protected readonly lists = signal<CustomList[]>([]);
+  protected readonly failed = signal(false);
+
+  constructor() {
+    super();
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.failed.set(false);
+    try {
+      this.lists.set(await this.api.list());
+    } catch {
+      this.failed.set(true);
+    }
   }
 }
 

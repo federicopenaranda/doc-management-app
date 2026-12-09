@@ -1,4 +1,4 @@
-/** The 25 field types of the form designer. `heading` holds no value. */
+/** The 26 field types of the form designer. `heading` holds no value. */
 export type FieldType =
   | 'boolean'
   | 'select'
@@ -24,7 +24,8 @@ export type FieldType =
   | 'language'
   | 'currency'
   | 'user'
-  | 'rating';
+  | 'rating'
+  | 'list';
 
 export const FILE_KINDS = ['pdf', 'image', 'word', 'excel', 'any'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
@@ -72,7 +73,9 @@ export type FormProblemCode =
   | 'no-currency'
   | 'duplicate-key'
   | 'key-changed'
-  | 'key-reused';
+  | 'key-reused'
+  | 'no-list'
+  | 'list-unavailable';
 
 export interface FormProblem {
   tabId?: string;
@@ -91,6 +94,13 @@ export interface Form {
   updatedByName: string | null;
   publishedAt: string | null;
   publishedByName: string | null;
+}
+
+/** An active item of a custom list, as someone filling in a form can pick it. */
+export interface ListChoice {
+  id: string;
+  name: string;
+  code: string | null;
 }
 
 /** Someone a user field can pick. */

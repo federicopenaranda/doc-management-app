@@ -125,6 +125,60 @@ describe('FormPreview', () => {
     expect(form.value[reviewer.key!]).toBe('u-1');
   });
 
+  describe('a list field', () => {
+    const LIST_ID = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
+    const supplier = {
+      ...newField('list', new Set(), 'Supplier'),
+      settings: { listId: LIST_ID },
+    };
+    const def = (required: boolean): FormDefinition => ({
+      schemaVersion: 1,
+      tabs: [{ id: 't_a', label: 'General', fields: [{ ...supplier, required }] }],
+      conditions: [],
+    });
+
+    it('offers the active items of its list, with their codes, and stores the item id', async () => {
+      const form = buildFillForm(def(false));
+      await render(FormPreview, {
+        inputs: {
+          definition: def(false),
+          form,
+          lists: {
+            [LIST_ID]: [
+              { id: 'i-1', name: 'Acme', code: 'A-1' },
+              { id: 'i-2', name: 'Beta', code: null },
+            ],
+          },
+        },
+      });
+
+      await fireEvent.click(await screen.findByRole('combobox', { name: /supplier/i }));
+      expect(await screen.findByRole('option', { name: 'Beta' })).toBeTruthy();
+      await fireEvent.click(await screen.findByRole('option', { name: 'Acme (A-1)' }));
+
+      expect(form.value[supplier.key!]).toBe('i-1');
+    });
+
+    it('renders an empty select, with no error, when the list has no items', async () => {
+      const form = buildFillForm(def(false));
+      await render(FormPreview, {
+        inputs: { definition: def(false), form, lists: { [LIST_ID]: [] } },
+      });
+
+      await fireEvent.click(await screen.findByRole('combobox', { name: /supplier/i }));
+
+      expect(screen.queryAllByRole('option')).toEqual([]);
+    });
+
+    it('asks for a value when it is required and the list has nothing to pick', async () => {
+      const form = buildFillForm(def(true));
+      form.markAllAsTouched();
+      await render(FormPreview, { inputs: { definition: def(true), form } });
+
+      expect(await screen.findByText(/this field is required/i)).toBeTruthy();
+    });
+  });
+
   describe('filling in (with a form)', () => {
     it('enables the inputs and writes what is typed into the form, by key', async () => {
       const form = buildFillForm(definition);

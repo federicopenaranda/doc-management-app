@@ -143,6 +143,7 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
     case 'currency':
       return typeof value === 'string' && Intl.supportedValuesOf('currency').includes(value);
     case 'user':
+    case 'list':
       return typeof value === 'string' && UUID.test(value);
     case 'rating':
       return Number.isInteger(value) && within(value as number, { min: 1, max: num(s, 'max') });
@@ -192,6 +193,8 @@ function fieldProblems(field: FormField): FormProblem[] {
       out.push(problem('duplicate-option', 'Two options are the same', at));
     }
   }
+  if (field.type === 'list' && str(s, 'listId') === null)
+    out.push(problem('no-list', 'The field has no list', at));
   if (field.type === 'money' && !/^[A-Z]{3}$/.test(str(s, 'currency') ?? ''))
     out.push(problem('no-currency', 'The field has no currency', at));
   for (const [lo, hi] of RANGES) {
@@ -298,6 +301,7 @@ const DEFAULT_SETTINGS: Record<FieldType, () => Record<string, unknown>> = {
   currency: () => ({}),
   user: () => ({}),
   rating: () => ({ max: 5 }),
+  list: () => ({ listId: null }),
 };
 
 /** A new field of a type with the given label, its key made from the label avoiding `taken`. */

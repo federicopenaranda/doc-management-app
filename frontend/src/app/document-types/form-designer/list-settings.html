@@ -1,0 +1,14 @@
+@if (failed()) {
+  <p role="alert" class="flex items-center gap-2 text-sm text-red-800">
+    <ng-container i18n>Could not load the custom fields</ng-container>
+    <button type="button" class="underline" (click)="load()" i18n>Try again</button>
+  </p>
+}
+<mat-form-field>
+  <mat-label i18n>Custom field</mat-label>
+  <mat-select [value]="setting('listId')" (selectionChange)="set({ listId: $event.value })">
+    @for (list of lists(); track list.id) {
+      <mat-option [value]="list.id">{{ list.name }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>

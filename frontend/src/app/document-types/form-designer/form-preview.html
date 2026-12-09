@@ -59,6 +59,9 @@
             @case ('currency') {
               <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
             }
+            @case ('list') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
             @case ('user') {
               <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
             }

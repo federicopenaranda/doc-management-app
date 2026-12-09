@@ -27,6 +27,7 @@ const loaded: NewDocumentForm = {
     },
   },
   users: [],
+  lists: {},
 };
 const conflict = (errorCode: string, details?: Record<string, string>) =>
   new HttpErrorResponse({
@@ -34,9 +35,9 @@ const conflict = (errorCode: string, details?: Record<string, string>) =>
     error: { errors: [{ errorCode, message: 'x', field: 'file', details }] },
   });
 
-async function setup() {
+async function setup(form: NewDocumentForm = loaded) {
   const api = {
-    newForm: vi.fn(async () => loaded),
+    newForm: vi.fn(async () => form),
     create: vi.fn<(body: NewDocumentBody) => Promise<CreatedDocument>>(async () => ({
       id: 'd1',
       upload: null,
@@ -207,5 +208,33 @@ describe('DocumentEntryPage', () => {
     await save();
 
     expect(await screen.findByText(/this value is not valid/i)).toBeTruthy();
+  });
+
+  it('offers the items of a custom list in a list field and sends the picked item id', async () => {
+    const LIST_ID = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
+    const ITEM_ID = 'a1111111-1111-4111-8111-111111111111';
+    const supplier = { ...newField('list', new Set(), 'Supplier'), settings: { listId: LIST_ID } };
+    const { api } = await setup({
+      ...loaded,
+      form: {
+        ...loaded.form,
+        definition: {
+          ...loaded.form.definition,
+          tabs: [{ id: 't_a', label: 'General', fields: [number, supplier] }],
+        },
+      },
+      lists: { [LIST_ID]: [{ id: ITEM_ID, name: 'Acme', code: null }] },
+    });
+
+    await fill(/invoice number/i, 'A-1');
+    await fireEvent.click(screen.getByRole('combobox', { name: /supplier/i }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Acme' }));
+    await save();
+
+    await waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith(
+        expect.objectContaining({ values: { [number.key!]: 'A-1', [supplier.key!]: ITEM_ID } }),
+      ),
+    );
   });
 });
