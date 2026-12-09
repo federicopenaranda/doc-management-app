@@ -15,6 +15,7 @@ const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
 
 // ---- Values: whether a value obeys a field's rules (used for defaults now, for filled-in documents later). ----
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9+\-(). ]{6,20}$/;
 
@@ -141,6 +142,10 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
       return typeof value === 'string' && validTimezone(value);
     case 'currency':
       return typeof value === 'string' && Intl.supportedValuesOf('currency').includes(value);
+    case 'user':
+      return typeof value === 'string' && UUID.test(value);
+    case 'rating':
+      return Number.isInteger(value) && within(value as number, { min: 1, max: num(s, 'max') });
     default:
       return false;
   }
@@ -291,6 +296,8 @@ const DEFAULT_SETTINGS: Record<FieldType, () => Record<string, unknown>> = {
   timezone: () => ({}),
   language: () => ({}),
   currency: () => ({}),
+  user: () => ({}),
+  rating: () => ({ max: 5 }),
 };
 
 /** A new field of a type with the given label, its key made from the label avoiding `taken`. */

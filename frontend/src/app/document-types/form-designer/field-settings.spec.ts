@@ -175,4 +175,20 @@ describe('FieldSettings', () => {
 
     expect(field(store).default).toBe('BO');
   });
+
+  it('sets how many stars a rating has, within 2 and 10', async () => {
+    const { store } = await setup('rating');
+    const stars = screen.getByRole('spinbutton', { name: /stars/i });
+
+    await fireEvent.input(stars, { target: { value: '7' } });
+    expect(field(store).settings['max']).toBe(7);
+    await fireEvent.input(stars, { target: { value: '99' } });
+    expect(field(store).settings['max']).toBe(10);
+  });
+
+  it('has no default value for a user field', async () => {
+    await setup('user');
+
+    expect(screen.queryByRole('combobox', { name: /default/i })).toBeNull();
+  });
 });

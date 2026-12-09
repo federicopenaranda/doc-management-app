@@ -1,4 +1,4 @@
-/** The 23 field types of the form designer. `heading` holds no value. */
+/** The 25 field types of the form designer. `heading` holds no value. */
 export type FieldType =
   | 'boolean'
   | 'select'
@@ -22,7 +22,9 @@ export type FieldType =
   | 'country'
   | 'timezone'
   | 'language'
-  | 'currency';
+  | 'currency'
+  | 'user'
+  | 'rating';
 
 export const FILE_KINDS = ['pdf', 'image', 'word', 'excel', 'any'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
@@ -89,6 +91,12 @@ export interface Form {
   updatedByName: string | null;
   publishedAt: string | null;
   publishedByName: string | null;
+}
+
+/** Someone a user field can pick. */
+export interface UserOption {
+  id: string;
+  name: string;
 }
 
 /** What GET /document-types/:id/form answers. */

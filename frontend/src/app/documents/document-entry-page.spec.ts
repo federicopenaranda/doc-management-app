@@ -26,6 +26,7 @@ const loaded: NewDocumentForm = {
       conditions: [],
     },
   },
+  users: [],
 };
 const conflict = (errorCode: string, details?: Record<string, string>) =>
   new HttpErrorResponse({

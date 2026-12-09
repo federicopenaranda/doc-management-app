@@ -90,6 +90,41 @@ describe('FormPreview', () => {
     expect(form.value[country.key!]).toBe('BO');
   });
 
+  it('draws a rating as stars: picking one stores it, picking it again clears it', async () => {
+    const rating = newField('rating', new Set(), 'Quality');
+    const def: FormDefinition = {
+      schemaVersion: 1,
+      tabs: [{ id: 't_a', label: 'General', fields: [rating] }],
+      conditions: [],
+    };
+    const form = buildFillForm(def);
+    await render(FormPreview, { inputs: { definition: def, form } });
+
+    expect(screen.getAllByRole('radio').length).toBe(5);
+    await fireEvent.click(screen.getByRole('radio', { name: /^3 of 5$/ }));
+    expect(form.value[rating.key!]).toBe(3);
+    await fireEvent.click(screen.getByRole('radio', { name: /^3 of 5$/ }));
+    expect(form.value[rating.key!]).toBeNull();
+  });
+
+  it('offers the given users in a user field and stores the id', async () => {
+    const reviewer = newField('user', new Set(), 'Reviewer');
+    const def: FormDefinition = {
+      schemaVersion: 1,
+      tabs: [{ id: 't_a', label: 'General', fields: [reviewer] }],
+      conditions: [],
+    };
+    const form = buildFillForm(def);
+    await render(FormPreview, {
+      inputs: { definition: def, form, users: [{ id: 'u-1', name: 'Ana Pérez' }] },
+    });
+
+    await fireEvent.click(await screen.findByRole('combobox', { name: /reviewer/i }));
+    await fireEvent.click(await screen.findByRole('option', { name: 'Ana Pérez' }));
+
+    expect(form.value[reviewer.key!]).toBe('u-1');
+  });
+
   describe('filling in (with a form)', () => {
     it('enables the inputs and writes what is typed into the form, by key', async () => {
       const form = buildFillForm(definition);

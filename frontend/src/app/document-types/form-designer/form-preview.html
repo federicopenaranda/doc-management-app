@@ -59,6 +59,36 @@
             @case ('currency') {
               <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
             }
+            @case ('user') {
+              <ng-container *ngTemplateOutlet="selectField; context: { $implicit: field }" />
+            }
+            @case ('rating') {
+              <div class="mb-3">
+                <span class="text-sm">
+                  {{ field.label }}
+                  @if (field.required) {
+                    <span aria-hidden="true"> *</span>
+                  }
+                </span>
+                <div role="radiogroup" [attr.aria-label]="field.label" class="flex">
+                  @for (n of stars(field); track n) {
+                    <button
+                      matIconButton
+                      type="button"
+                      role="radio"
+                      [attr.aria-checked]="control(field).value === n"
+                      [attr.aria-label]="starLabel(n, field)"
+                      [disabled]="control(field).disabled"
+                      (click)="rate(field, n)"
+                    >
+                      <mat-icon
+                        [fontIcon]="n <= (control(field).value ?? 0) ? 'star' : 'star_border'"
+                      />
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             @case ('multiselect') {
               <mat-form-field class="w-full">
                 <mat-label>{{ field.label }}</mat-label>
