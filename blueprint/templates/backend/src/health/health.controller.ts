@@ -38,12 +38,12 @@ export class HealthController {
     // A disabled feature does not exist as far as clients can tell.
     if (!database) throw new NotFoundException();
     return this.health.check([
-      // Reading prueba proves the connection, the IAM login and the table grants.
+      // A trivial query proves the connection and the IAM login.
       () =>
         this.indicator
           .check('database')
           .attempt(async () => {
-            await database.pool.query('SELECT id FROM prueba LIMIT 1');
+            await database.pool.query('SELECT 1');
           })
           .withTimeout(5000),
     ]);
