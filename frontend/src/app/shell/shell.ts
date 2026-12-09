@@ -1,16 +1,24 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterOutlet } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
+import { LoadingService } from '../loading/loading.service';
 import { isTypingTarget } from './is-typing-target';
 import { SideMenu } from './side-menu';
 import { Toolbar } from './toolbar';
 
 @Component({
-  imports: [RouterOutlet, SideMenu, Toolbar],
+  imports: [MatProgressBar, RouterOutlet, SideMenu, Toolbar],
   selector: 'dms-shell',
   host: { '(document:keydown)': 'onKeydown($event)' },
   template: `
     <dms-toolbar [menuOpen]="menuOpen()" (menuToggle)="menuOpen.update((open) => !open)" />
+    <!-- Always 4px high, so the page does not jump when the bar appears. -->
+    <div class="h-1">
+      @if (loading.visible()) {
+        <mat-progress-bar mode="indeterminate" i18n-aria-label aria-label="Loading" />
+      }
+    </div>
     <dms-side-menu
       [open]="menuOpen()"
       [canAddDocuments]="auth.currentUser()?.canAddDocuments ?? false"
@@ -22,6 +30,7 @@ import { Toolbar } from './toolbar';
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
+  protected readonly loading = inject(LoadingService);
   protected readonly menuOpen = signal(false);
 
   private readonly toolbar = viewChild(Toolbar);
