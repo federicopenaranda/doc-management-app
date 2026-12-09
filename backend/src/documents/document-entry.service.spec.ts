@@ -53,7 +53,34 @@ const definition: FormDefinition = {
   conditions: [],
 };
 const published = { id: 'form2', version: 2, definition };
+const withUserField = {
+  ...published,
+  definition: {
+    ...definition,
+    tabs: [
+      {
+        ...definition.tabs[0]!,
+        fields: [
+          ...definition.tabs[0]!.fields,
+          {
+            id: 'f_3',
+            key: 'reviewer',
+            type: 'user' as const,
+            label: 'Reviewer',
+            helpText: null,
+            required: false,
+            default: null,
+            applyToCreated: false,
+            settings: {},
+          },
+        ],
+      },
+    ],
+  },
+};
 const NOW = new Date('2026-12-01T10:00:00Z');
+const U1 = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
+const U2 = '9a7c1d2e-8b3f-4c5a-a1b2-0d9e8f7a6b5c';
 const SHA = 'c'.repeat(64);
 
 function setup() {
@@ -61,6 +88,9 @@ function setup() {
     documentsAccessOf: vi
       .fn()
       .mockResolvedValue({ clientId: 'c1', storageFolder: 'acme' }),
+    assignableOfClient: vi
+      .fn()
+      .mockResolvedValue([{ id: U1, name: 'Ana Pérez' }]),
   };
   const types = {
     forEntry: vi
@@ -101,13 +131,25 @@ const errorsOf = async (promise: Promise<unknown>) => {
 
 describe('DocumentEntryService.newForm', () => {
   it('returns the type and its latest published version', async () => {
-    const { service, types } = setup();
+    const { service, types, users } = setup();
 
     expect(await service.newForm('u1', 't1')).toEqual({
       type: { id: 't1', name: 'Invoice' },
       form: { id: 'form2', version: 2, definition },
+      users: [],
     });
+    expect(users.assignableOfClient).not.toHaveBeenCalled();
     expect(types.forEntry).toHaveBeenCalledWith('c1', 't1');
+  });
+
+  it('lists the enabled users of the client when the form has a user field', async () => {
+    const { service, forms, users } = setup();
+    forms.latestPublished.mockResolvedValue(withUserField);
+
+    const result = await service.newForm('u1', 't1');
+
+    expect(result.users).toEqual([{ id: U1, name: 'Ana Pérez' }]);
+    expect(users.assignableOfClient).toHaveBeenCalledWith('c1');
   });
 
   it('refuses a viewer (403)', async () => {
@@ -142,6 +184,26 @@ describe('DocumentEntryService.newForm', () => {
 });
 
 describe('DocumentEntryService.create', () => {
+  it('accepts a user of the client and refuses any other user as invalid', async () => {
+    const { service, forms, documents } = setup();
+    forms.latestPublished.mockResolvedValue(withUserField);
+
+    await service.create(
+      'u1',
+      body({ values: { number: 'A-1', reviewer: U1 } }),
+    );
+    expect(documents.create).toHaveBeenCalledTimes(1);
+
+    expect(
+      await errorsOf(
+        service.create('u1', body({ values: { number: 'A-1', reviewer: U2 } })),
+      ),
+    ).toEqual([
+      expect.objectContaining({ errorCode: 'invalid', field: 'reviewer' }),
+    ]);
+    expect(documents.create).toHaveBeenCalledTimes(1);
+  });
+
   it('saves a document without a file: cleaned values, no path, no upload', async () => {
     const { service, documents } = setup();
 

@@ -43,6 +43,8 @@ const SETTINGS: Record<FieldType, Record<string, unknown>> = {
   timezone: {},
   language: {},
   currency: {},
+  user: {},
+  rating: { max: 5 },
 };
 
 let n = 0;
@@ -280,6 +282,21 @@ describe('publishProblems', () => {
       'bad-default',
     ],
     [
+      'a rating default above max',
+      field('rating', { default: 6 }),
+      'bad-default',
+    ],
+    [
+      'a rating default of zero',
+      field('rating', { default: 0 }),
+      'bad-default',
+    ],
+    [
+      'a fractional rating default',
+      field('rating', { default: 3.5 }),
+      'bad-default',
+    ],
+    [
       'a time default out of range',
       field('time', { default: '24:00' }),
       'bad-default',
@@ -338,6 +355,8 @@ describe('publishProblems', () => {
       field('timezone', { default: 'America/La_Paz' }),
       field('language', { default: 'es' }),
       field('currency', { default: 'BOB' }),
+      field('rating', { default: 5 }),
+      field('user'),
     ];
 
     expect(codes(form(...ok))).toEqual([]);
@@ -374,6 +393,16 @@ describe('valueIsValid', () => {
     expect(valueIsValid(field('integer'), 1.5)).toBe(false);
     expect(valueIsValid(field('boolean'), 'yes')).toBe(false);
     expect(valueIsValid(field('country'), ['BO'])).toBe(false);
+    expect(valueIsValid(field('user'), 'ana')).toBe(false);
+    expect(
+      valueIsValid(field('user'), '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d'),
+    ).toBe(true);
+    expect(valueIsValid(field('rating', { settings: { max: 3 } }), 4)).toBe(
+      false,
+    );
+    expect(valueIsValid(field('rating', { settings: { max: 3 } }), 3)).toBe(
+      true,
+    );
   });
 });
 

@@ -24,10 +24,12 @@ export interface DocumentSummary {
   createdAt: Date;
 }
 
-/** What the new-document page needs: the type and its latest published form version. */
+/** What the new-document page needs: the type, its latest published form version and, for user fields, who can be picked. */
 export interface NewDocumentForm {
   type: { id: string; name: string };
   form: { id: string; version: number; definition: FormDefinition };
+  /** The enabled users of the client; empty when the form has no user field. */
+  users: { id: string; name: string }[];
 }
 
 /** A saved document, plus the signed PUT for its file when one was announced. */

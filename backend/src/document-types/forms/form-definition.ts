@@ -119,6 +119,13 @@ const fieldSchema = z.discriminatedUnion('type', [
   valueField('timezone', noSettings, z.string()),
   valueField('language', noSettings, z.string()),
   valueField('currency', noSettings, z.string()),
+  // A user of the document's client, by id: who can be picked is checked when a document is saved.
+  valueField('user', noSettings, z.null()),
+  valueField(
+    'rating',
+    z.strictObject({ max: z.number().int().min(2).max(10) }),
+    z.number().int(),
+  ),
   // Layout only: no key, help, required or default; its text lives in settings.
   z.strictObject({
     id: z.string().regex(ID),
@@ -167,6 +174,7 @@ export const definitionSchema: z.ZodType<FormDefinition> = z
 
 // ---- Values: whether a value obeys a field's rules (used for defaults now, for filled-in documents later). ----
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9+\-(). ]{6,20}$/;
 
@@ -316,6 +324,13 @@ export function valueIsValid(field: FormField, value: unknown): boolean {
       return (
         typeof value === 'string' &&
         Intl.supportedValuesOf('currency').includes(value)
+      );
+    case 'user':
+      return typeof value === 'string' && UUID.test(value);
+    case 'rating':
+      return (
+        Number.isInteger(value) &&
+        within(value as number, { min: 1, max: num(s, 'max') })
       );
     default:
       return false;

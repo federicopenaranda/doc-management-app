@@ -1,4 +1,4 @@
-/** The 23 field types of the form designer. `heading` is layout only and holds no value. */
+/** The 25 field types of the form designer. `heading` is layout only and holds no value. */
 export const FIELD_TYPES = [
   'boolean',
   'integer',
@@ -23,6 +23,8 @@ export const FIELD_TYPES = [
   'timezone',
   'language',
   'currency',
+  'user',
+  'rating',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 

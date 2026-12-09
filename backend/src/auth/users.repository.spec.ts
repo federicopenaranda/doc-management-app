@@ -382,6 +382,22 @@ describe('UsersRepository.adminClientOf', () => {
   });
 });
 
+describe('UsersRepository.assignableOfClient', () => {
+  it('lists only enabled, not archived users of that client', async () => {
+    const { repository, query } = setup([{ id: 'u1', name: 'Ana Pérez' }]);
+
+    expect(await repository.assignableOfClient('c1')).toEqual([
+      { id: 'u1', name: 'Ana Pérez' },
+    ]);
+
+    const [sql, params] = query.mock.calls[0] as [string, string[]];
+    expect(params).toEqual(['c1']);
+    expect(sql).toContain('users.client_id = $1');
+    expect(sql).toContain('users.is_active');
+    expect(sql).toContain('users.archived_at IS NULL');
+  });
+});
+
 describe('UsersRepository.archive', () => {
   it('marks the user archived (when and by whom), switches it off, and keeps the row', async () => {
     const { repository, query } = setup([{ id: 'u1' }]);
