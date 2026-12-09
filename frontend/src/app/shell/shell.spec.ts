@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { AuthService } from '../auth/auth.service';
+import { LoadingService } from '../loading/loading.service';
 import { Shell } from './shell';
 
 async function setup() {
@@ -174,5 +175,22 @@ describe('Shell', () => {
 
       expect(document.activeElement).not.toBe(screen.getByRole('searchbox'));
     });
+  });
+
+  it('shows a loading bar below the toolbar only while something is processing', async () => {
+    await setup();
+    const loading = TestBed.inject(LoadingService);
+    expect(screen.queryByRole('progressbar', { name: /loading/i })).toBeNull();
+
+    loading.visible.set(true);
+    const bar = await screen.findByRole('progressbar', { name: /loading/i });
+    const header = screen.getByRole('banner');
+    expect(header.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('main').contains(bar)).toBe(false);
+
+    loading.visible.set(false);
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('progressbar', { name: /loading/i })).toBeNull(),
+    );
   });
 });
