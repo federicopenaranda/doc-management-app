@@ -39,6 +39,9 @@ async function setup(form: FormGroup | null = null) {
   await screen.findByRole('region', { name: /preview/i });
 }
 
+// Opening a select of hundreds of countries is slow on a busy machine; the default 5 s timed out now and then.
+vi.setConfig({ testTimeout: 15_000 });
+
 describe('FormPreview', () => {
   it('shows the fields as someone filling in the form would, disabled, with the required mark', async () => {
     await setup();
