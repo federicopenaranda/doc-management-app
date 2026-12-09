@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { CustomListsModule } from '../custom-lists/custom-lists.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { DocumentTypesController } from './document-types.controller.js';
 import { DocumentTypesRepository } from './document-types.repository.js';
@@ -9,7 +10,7 @@ import { FormsRepository } from './forms/forms.repository.js';
 import { FormsService } from './forms/forms.service.js';
 
 @Module({
-  imports: [AuthModule, DatabaseModule],
+  imports: [AuthModule, CustomListsModule, DatabaseModule],
   controllers: [DocumentTypesController, FormsController],
   providers: [
     DocumentTypesService,

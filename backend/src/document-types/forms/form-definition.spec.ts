@@ -1,5 +1,6 @@
 import {
   definitionSchema,
+  listProblems,
   historyProblems,
   publishProblems,
   usedKeys,
@@ -45,7 +46,9 @@ const SETTINGS: Record<FieldType, Record<string, unknown>> = {
   currency: {},
   user: {},
   rating: { max: 5 },
+  list: { listId: null },
 };
+const LIST_ID = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
 
 let n = 0;
 function field(type: FieldType, over: Partial<FormField> = {}): FormField {
@@ -102,6 +105,11 @@ describe('definitionSchema (structure)', () => {
     ],
     ['a text default that is a number', form(field('text', { default: 5 }))],
     ['a file field with a default', form(field('file', { default: 'x' }))],
+    ['a list field with a default', form(field('list', { default: LIST_ID }))],
+    [
+      'a list that is not an id',
+      form(field('list', { settings: { listId: 'suppliers' } })),
+    ],
     [
       '21 tabs',
       {
@@ -296,6 +304,7 @@ describe('publishProblems', () => {
       field('rating', { default: 3.5 }),
       'bad-default',
     ],
+    ['a list field with no list chosen', field('list'), 'no-list'],
     [
       'a time default out of range',
       field('time', { default: '24:00' }),
@@ -357,6 +366,7 @@ describe('publishProblems', () => {
       field('currency', { default: 'BOB' }),
       field('rating', { default: 5 }),
       field('user'),
+      field('list', { settings: { listId: LIST_ID } }),
     ];
 
     expect(codes(form(...ok))).toEqual([]);
@@ -388,11 +398,36 @@ describe('publishProblems', () => {
   });
 });
 
+describe('listProblems', () => {
+  it('blocks a field whose list is not among the available ones, and only that field', () => {
+    const gone = field('list', { settings: { listId: LIST_ID } });
+    const fine = field('list', {
+      settings: { listId: '9a7c1d2e-8b3f-4c5a-a1b2-0d9e8f7a6b5c' },
+    });
+    const def = form(gone, fine, field('text'));
+
+    const problems = listProblems(
+      def,
+      new Set(['9a7c1d2e-8b3f-4c5a-a1b2-0d9e8f7a6b5c']),
+    );
+
+    expect(problems.map((p) => [p.code, p.fieldId])).toEqual([
+      ['list-unavailable', gone.id],
+    ]);
+  });
+
+  it("leaves a field with no list to Publish's no-list problem", () => {
+    expect(listProblems(form(field('list')), new Set())).toEqual([]);
+  });
+});
+
 describe('valueIsValid', () => {
   it('rejects a value of the wrong kind', () => {
     expect(valueIsValid(field('integer'), 1.5)).toBe(false);
     expect(valueIsValid(field('boolean'), 'yes')).toBe(false);
     expect(valueIsValid(field('country'), ['BO'])).toBe(false);
+    expect(valueIsValid(field('list'), 'acme')).toBe(false);
+    expect(valueIsValid(field('list'), LIST_ID)).toBe(true);
     expect(valueIsValid(field('user'), 'ana')).toBe(false);
     expect(
       valueIsValid(field('user'), '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d'),

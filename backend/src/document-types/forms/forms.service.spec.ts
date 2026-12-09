@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import type { UsersRepository } from '../../auth/users.repository.js';
 import type { DocumentTypesRepository } from '../document-types.repository.js';
-import type { FormDefinition, Form } from './form.model.js';
+import type { CustomListsRepository } from '../../custom-lists/custom-lists.repository.js';
+import type { FormDefinition, Form, FormField } from './form.model.js';
 import type { FormsRepository } from './forms.repository.js';
 import { FormsService } from './forms.service.js';
 
@@ -21,7 +22,19 @@ const text = (id: string, key: string, label = 'Invoice number') => ({
   applyToCreated: false,
   settings: { minLength: null, maxLength: 255 },
 });
-const def = (...fields: ReturnType<typeof text>[]): FormDefinition => ({
+const LIST_ID = '3f2b8c1e-5d4a-4b7e-9c1d-2a6e8f0b1c3d';
+const listField = (): FormField => ({
+  id: 'f_list',
+  key: 'supplier',
+  type: 'list',
+  label: 'Supplier',
+  helpText: null,
+  required: false,
+  default: null,
+  applyToCreated: false,
+  settings: { listId: LIST_ID },
+});
+const def = (...fields: FormField[]): FormDefinition => ({
   schemaVersion: 1,
   tabs: [{ id: 't_1', label: 'General', fields }],
   conditions: [],
@@ -46,6 +59,7 @@ function setup(
     draft?: Form | null;
     published?: Form | null;
     history?: FormDefinition[];
+    availableLists?: string[];
   } = {},
 ) {
   const users = {
@@ -66,12 +80,16 @@ function setup(
       .fn()
       .mockResolvedValue(formOf({ status: 'published', version: 1 })),
   };
+  const customLists = {
+    activeListIds: vi.fn().mockResolvedValue(state.availableLists ?? []),
+  };
   const service = new FormsService(
     users as unknown as UsersRepository,
     types as unknown as DocumentTypesRepository,
     forms as unknown as FormsRepository,
+    customLists as unknown as CustomListsRepository,
   );
-  return { service, forms, types };
+  return { service, forms, types, customLists };
 }
 
 const errorCodes = async (promise: Promise<unknown>) => {
@@ -272,5 +290,41 @@ describe('FormsService.publish', () => {
     expect(await errorCodes(service.publish('u1', 't1'))).toEqual([
       'changed-elsewhere',
     ]);
+  });
+});
+
+describe('FormsService and custom lists', () => {
+  const withList = () =>
+    formOf({ definition: def(text('f_1', 'invoice_number'), listField()) });
+
+  it('saves a draft whose list is gone: only Publish checks lists', async () => {
+    const { service, forms, customLists } = setup({ draft: null });
+
+    await service.saveDraft('u1', 't1', withList().definition, null);
+
+    expect(forms.insertDraft).toHaveBeenCalled();
+    expect(customLists.activeListIds).not.toHaveBeenCalled();
+  });
+
+  it("refuses to publish a field whose list is archived or not the client's (409 list-unavailable)", async () => {
+    const { service, forms, customLists } = setup({
+      draft: withList(),
+      availableLists: [],
+    });
+
+    expect(await errorCodes(service.publish('u1', 't1'))).toEqual([
+      'list-unavailable',
+    ]);
+    expect(customLists.activeListIds).toHaveBeenCalledWith('c1', [LIST_ID]);
+    expect(forms.publish).not.toHaveBeenCalled();
+  });
+
+  it('publishes when the list is available', async () => {
+    const { service } = setup({
+      draft: withList(),
+      availableLists: [LIST_ID],
+    });
+
+    expect((await service.publish('u1', 't1')).version).toBe(1);
   });
 });
