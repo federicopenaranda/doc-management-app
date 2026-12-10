@@ -56,6 +56,26 @@ describe('FormPreview', () => {
     expect(screen.getAllByRole('radio').length).toBe(2);
   });
 
+  it('draws date fields with the Material calendar', async () => {
+    const dates: FormDefinition = {
+      ...definition,
+      tabs: [
+        {
+          id: 't',
+          label: 'T',
+          fields: [
+            newField('date', new Set(), 'Issued'),
+            newField('daterange', new Set(), 'Period'),
+          ],
+        },
+      ],
+    };
+    await render(FormPreview, { inputs: { definition: dates, form: buildFillForm(dates) } });
+
+    // One calendar button for the date and one for each end of the range.
+    expect((await screen.findAllByRole('button', { name: /open calendar/i })).length).toBe(3);
+  });
+
   it('shows the help text behind a help icon', async () => {
     await setup();
 

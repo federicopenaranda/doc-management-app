@@ -73,13 +73,22 @@ describe('fillFormValues', () => {
     const group = buildFillForm(def);
     group.patchValue({
       [when.key!]: '2026-12-01T10:30',
-      [range.key!]: { from: '2026-01-01', to: '2026-01-31' },
+      [range.key!]: { from: new Date(2026, 0, 1), to: new Date(2026, 0, 31) },
     });
 
     expect(fillFormValues(def, group)).toEqual({
       [when.key!]: new Date('2026-12-01T10:30').toISOString(),
       [range.key!]: { from: '2026-01-01', to: '2026-01-31' },
     });
+  });
+
+  it('sends a picked date as YYYY-MM-DD of the day picked, whatever the time zone', () => {
+    const day = field('date');
+    const def = form(day);
+    const group = buildFillForm(def);
+    group.patchValue({ [day.key!]: new Date(2026, 11, 1, 23, 59) });
+
+    expect(fillFormValues(def, group)).toEqual({ [day.key!]: '2026-12-01' });
   });
 
   it('keeps No for a Yes/No and the chosen options of checkboxes', () => {
@@ -127,6 +136,22 @@ describe('fillFormPatch', () => {
 
     expect(group.value[when.key!]).toMatch(/^2026-12-01T\d\d:30$/);
     expect(fillFormValues(def, group)).toEqual({ [when.key!]: iso });
+  });
+
+  it('shows a stored date and a default date as the picker needs them and sends them back unchanged', () => {
+    const day = field('date');
+    const set = field('date', { key: 'set_day', default: '2026-02-03' });
+    const def = form(day, set);
+    const group = buildFillForm(def);
+    expect(group.value[set.key!]).toEqual(new Date(2026, 1, 3));
+
+    fillFormPatch(def, group, { [day.key!]: '2026-12-01' });
+
+    expect(group.value[day.key!]).toEqual(new Date(2026, 11, 1));
+    expect(fillFormValues(def, group)).toEqual({
+      [day.key!]: '2026-12-01',
+      [set.key!]: '2026-02-03',
+    });
   });
 
   it('fills a date range and a multiple choice', () => {

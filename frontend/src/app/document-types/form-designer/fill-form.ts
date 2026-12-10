@@ -8,6 +8,18 @@ const fillable = (f: FormField) => f.type !== 'heading' && f.type !== 'file';
 
 const fieldsOf = (def: FormDefinition) => def.tabs.flatMap((t) => t.fields).filter(fillable);
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The day a date picker holds, as the API stores it (YYYY-MM-DD, the day shown, no time zone). */
+const dayText = (d: unknown): unknown =>
+  d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : d;
+
+/** A stored YYYY-MM-DD as the picker's Date (local midnight); anything else is no date. */
+function dayDate(text: unknown): Date | null {
+  const m = typeof text === 'string' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(text) : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
 /** The value a field's input holds, in the shape the API stores (numbers, UTC date-times, from/to ranges). */
 function toValue(field: FormField, raw: unknown): unknown {
   switch (field.type) {
@@ -21,10 +33,12 @@ function toValue(field: FormField, raw: unknown): unknown {
       return typeof raw === 'string' && raw !== '' && !Number.isNaN(Date.parse(raw))
         ? new Date(raw).toISOString()
         : raw;
+    case 'date':
+      return dayText(raw);
     case 'daterange': {
-      const { from, to } = (raw ?? {}) as { from?: string | null; to?: string | null };
+      const { from, to } = (raw ?? {}) as { from?: Date | null; to?: Date | null };
       if (!from && !to) return null;
-      return { from: from || undefined, to: to || undefined };
+      return { from: dayText(from) || undefined, to: dayText(to) || undefined };
     }
     default:
       return raw;
@@ -46,13 +60,15 @@ function controlFor(field: FormField): AbstractControl {
     const start = (field.default ?? {}) as { from?: string; to?: string };
     return new FormGroup(
       {
-        from: new FormControl<string | null>(start.from ?? null),
-        to: new FormControl<string | null>(start.to ?? null),
+        from: new FormControl<Date | null>(dayDate(start.from)),
+        to: new FormControl<Date | null>(dayDate(start.to)),
       },
       { validators: validator },
     );
   }
   const multi = field.type === 'multiselect' || field.type === 'checkboxes';
+  if (field.type === 'date')
+    return new FormControl(dayDate(field.default), { validators: validator });
   return new FormControl(field.default ?? (multi ? [] : null), { validators: validator });
 }
 
@@ -85,8 +101,13 @@ export function fillFormPatch(
     const control = form.controls[key];
     if (!control || !(key in values)) continue;
     const stored = values[key];
-    // The date-time input works in local time; the API stores UTC.
-    control.setValue(f.type === 'datetime' ? toLocalInput(stored) : stored);
+    // The date-time input works in local time (the API stores UTC); the pickers hold Dates.
+    if (f.type === 'datetime') control.setValue(toLocalInput(stored));
+    else if (f.type === 'date') control.setValue(dayDate(stored));
+    else if (f.type === 'daterange') {
+      const { from, to } = (stored ?? {}) as { from?: unknown; to?: unknown };
+      control.setValue({ from: dayDate(from), to: dayDate(to) });
+    } else control.setValue(stored);
   }
   form.markAsPristine();
 }
