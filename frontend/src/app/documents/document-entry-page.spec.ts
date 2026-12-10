@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { fireEvent, render, screen, waitFor } from '@testing-library/angular';
 import { newField } from '../document-types/form-designer/form-rules';
 import type { FormField } from '../document-types/form-designer/form.model';
+import { AttachmentsApi } from '../attachments/attachments-api';
 import { DocumentEntryApi } from './document-entry-api';
 import { DocumentEntryPage } from './document-entry-page';
 import type { CreatedDocument, NewDocumentBody, NewDocumentForm } from './document.model';
@@ -49,6 +50,13 @@ async function setup(form: NewDocumentForm = loaded) {
       return 200;
     },
   );
+  const attachments = {
+    announce: vi.fn(async (_d: string, input: { name: string }) => ({
+      id: `att-${input.name}`,
+      upload: { url: `https://att/${input.name}`, headers: { 'Content-Type': 'application/pdf' } },
+    })),
+    confirm: vi.fn(async () => undefined),
+  };
   const snack = { open: vi.fn() };
   await render(DocumentEntryPage, {
     providers: [
@@ -59,13 +67,14 @@ async function setup(form: NewDocumentForm = loaded) {
       },
       { provide: DocumentEntryApi, useValue: api },
       { provide: PUT_FILE, useValue: put },
+      { provide: AttachmentsApi, useValue: attachments },
       { provide: MatSnackBar, useValue: snack },
     ],
   });
   await screen.findByRole('heading', { name: 'New Invoice' });
   const router = TestBed.inject(Router);
   vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-  return { api, put, snack, router };
+  return { api, put, snack, router, attachments };
 }
 
 const fill = async (label: RegExp, value: string) =>
@@ -236,5 +245,77 @@ describe('DocumentEntryPage', () => {
         expect.objectContaining({ values: { [number.key!]: 'A-1', [supplier.key!]: ITEM_ID } }),
       ),
     );
+  });
+
+  describe('file fields', () => {
+    const contract: FormField = {
+      ...newField('file', new Set(), 'Contract'),
+      settings: { accept: ['pdf'], maxSizeMb: 1, maxFiles: 3 },
+    };
+    const withFile = (required: boolean): NewDocumentForm => ({
+      ...loaded,
+      form: {
+        ...loaded.form,
+        definition: {
+          ...loaded.form.definition,
+          tabs: [{ id: 't_a', label: 'General', fields: [number, { ...contract, required }] }],
+        },
+      },
+    });
+    const pick = (file: File) =>
+      fireEvent.change(screen.getByLabelText('Contract'), { target: { files: [file] } });
+    const pdf = (name: string) => new File(['x'], name, { type: 'application/pdf' });
+
+    it('draws the field and no longer says it is not available', async () => {
+      await setup(withFile(false));
+
+      expect(screen.getByLabelText('Contract')).toBeTruthy();
+      expect(screen.queryByText('Not available yet')).toBeNull();
+    });
+
+    it('saves nothing while a required file field has no file, and says so', async () => {
+      const { api } = await setup(withFile(true));
+      await fill(/invoice number/i, 'A-1');
+
+      await save();
+
+      expect(api.create).not.toHaveBeenCalled();
+      expect(await screen.findByText('Add at least one file')).toBeTruthy();
+    });
+
+    it('saves the document first, then announces, uploads and confirms each file with the new document id', async () => {
+      const { api, put, attachments, router } = await setup(withFile(true));
+      await fill(/invoice number/i, 'A-1');
+      await pick(pdf('c.pdf'));
+
+      await save();
+
+      await waitFor(() => expect(attachments.confirm).toHaveBeenCalledWith('d1', 'att-c.pdf'));
+      expect(api.create.mock.calls[0]![0]).toMatchObject({ values: { [number.key!]: 'A-1' } });
+      expect(attachments.announce).toHaveBeenCalledWith('d1', {
+        fieldKey: contract.key,
+        name: 'c.pdf',
+        contentType: 'application/pdf',
+        size: 1,
+      });
+      expect(put.mock.calls[0]![0]).toBe('https://att/c.pdf');
+      await waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/documents'));
+    });
+
+    it('keeps the document and says some files could not be uploaded when an upload fails', async () => {
+      const { put, snack, router } = await setup(withFile(false));
+      put.mockResolvedValue(500);
+      await fill(/invoice number/i, 'A-1');
+      await pick(pdf('c.pdf'));
+
+      await save();
+
+      await waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/documents'));
+      expect(snack.open).toHaveBeenCalledWith(
+        'Document saved, but some files could not be uploaded',
+        undefined,
+        expect.anything(),
+      );
+    });
   });
 });

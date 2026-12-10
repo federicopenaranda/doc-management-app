@@ -5,8 +5,10 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { fireEvent, render, screen, waitFor } from '@testing-library/angular';
 import { newField } from '../document-types/form-designer/form-rules';
 import type { FormField } from '../document-types/form-designer/form.model';
+import { AttachmentsApi } from '../attachments/attachments-api';
 import { DocumentEditPage } from './document-edit-page';
 import { DocumentEntryApi } from './document-entry-api';
+import { PUT_FILE } from './put-file';
 import type { EditDocumentForm } from './document.model';
 
 const number: FormField = { ...newField('text', new Set(), 'Invoice number'), required: true };
@@ -35,6 +37,21 @@ async function setup(editForm: () => Promise<EditDocumentForm> = async () => loa
       async () => undefined,
     ),
   };
+  const calls: string[] = [];
+  api.update.mockImplementation(async () => void calls.push('update'));
+  const attachments = {
+    announce: vi.fn(async (_d: string, input: { name: string }) => {
+      calls.push(`announce ${input.name}`);
+      return { id: `att-${input.name}`, upload: { url: `https://att/${input.name}`, headers: {} } };
+    }),
+    confirm: vi.fn(async (_d: string, id: string) => void calls.push(`confirm ${id}`)),
+    remove: vi.fn(async (_d: string, id: string) => void calls.push(`remove ${id}`)),
+    viewUrl: vi.fn(async () => 'https://read'),
+  };
+  const put = vi.fn(async (url: string) => {
+    calls.push(`put ${url}`);
+    return 200;
+  });
   const snack = { open: vi.fn() };
   await render(DocumentEditPage, {
     providers: [
@@ -44,12 +61,14 @@ async function setup(editForm: () => Promise<EditDocumentForm> = async () => loa
         useValue: { snapshot: { paramMap: convertToParamMap({ id: 'd1' }) } },
       },
       { provide: DocumentEntryApi, useValue: api },
+      { provide: AttachmentsApi, useValue: attachments },
+      { provide: PUT_FILE, useValue: put },
       { provide: MatSnackBar, useValue: snack },
     ],
   });
   const router = TestBed.inject(Router);
   vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-  return { api, snack, router };
+  return { api, snack, router, attachments, put, calls };
 }
 
 const field = (label: RegExp) => screen.findByRole('textbox', { name: label });
@@ -138,5 +157,78 @@ describe('DocumentEditPage', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Edit Invoice' })).toBeTruthy();
+  });
+
+  describe('file fields', () => {
+    const contract: FormField = {
+      ...newField('file', new Set(), 'Contract'),
+      settings: { accept: ['pdf'], maxSizeMb: 1, maxFiles: 3 },
+    };
+    const withFile = (required: boolean): EditDocumentForm => ({
+      ...loaded,
+      definition: {
+        ...loaded.definition,
+        tabs: [{ id: 't_a', label: 'General', fields: [number, { ...contract, required }] }],
+      },
+      attachments: [
+        { id: 'old1', fieldKey: contract.key!, name: 'old.pdf', sizeBytes: 100, confirmed: true },
+      ],
+    });
+    const pdf = (name: string) => new File(['x'], name, { type: 'application/pdf' });
+
+    it('lists the saved files of the field and opens one with its signed link', async () => {
+      const { attachments } = await setup(async () => withFile(false));
+      vi.spyOn(window, 'open').mockReturnValue(null);
+
+      await fireEvent.click(await screen.findByRole('button', { name: 'View old.pdf' }));
+
+      await waitFor(() => expect(attachments.viewUrl).toHaveBeenCalledWith('d1', 'old1'));
+    });
+
+    it('saves the values, then adds the new files, then removes the removed ones (in that order)', async () => {
+      const { calls, router } = await setup(async () => withFile(true));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Remove old.pdf' }));
+      await fireEvent.change(screen.getByLabelText('Contract'), {
+        target: { files: [pdf('new.pdf')] },
+      });
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/documents'));
+      expect(calls).toEqual([
+        'update',
+        'announce new.pdf',
+        'put https://att/new.pdf',
+        'confirm att-new.pdf',
+        'remove old1',
+      ]);
+    });
+
+    it('does not save when a required field is left with no file', async () => {
+      const { api } = await setup(async () => withFile(true));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Remove old.pdf' }));
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(api.update).not.toHaveBeenCalled();
+      expect(await screen.findByText('Add at least one file')).toBeTruthy();
+    });
+
+    it('keeps the saved values and says some files could not be uploaded when one fails', async () => {
+      const { put, snack, router } = await setup(async () => withFile(false));
+      put.mockResolvedValue(500);
+      await fireEvent.change(await screen.findByLabelText('Contract'), {
+        target: { files: [pdf('new.pdf')] },
+      });
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/documents'));
+      expect(snack.open).toHaveBeenCalledWith(
+        'Document saved, but some files could not be uploaded',
+        undefined,
+        expect.anything(),
+      );
+    });
   });
 });
