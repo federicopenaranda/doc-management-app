@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/angular';
 import type { FormGroup } from '@angular/forms';
+import { AttachmentsApi } from '../../attachments/attachments-api';
+import { AttachmentsState } from '../../attachments/attachments-state';
 import { buildFillForm } from './fill-form';
 import { FormPreview } from './form-preview';
 import type { FormDefinition, FormField } from './form.model';
@@ -126,6 +128,34 @@ describe('FormPreview', () => {
     await fireEvent.click(await screen.findByRole('option', { name: 'Ana Pérez' }));
 
     expect(form.value[reviewer.key!]).toBe('u-1');
+  });
+
+  describe('a file field', () => {
+    const files: FormField = {
+      ...newField('file', new Set(), 'Contract'),
+      settings: { accept: ['pdf'], maxSizeMb: 1, maxFiles: 2 },
+    };
+    const def: FormDefinition = {
+      schemaVersion: 1,
+      tabs: [{ id: 't_a', label: 'General', fields: [files] }],
+      conditions: [],
+    };
+
+    it('is not available in the designer preview (no attachments)', async () => {
+      await render(FormPreview, { inputs: { definition: def } });
+
+      expect(await screen.findByText('Not available yet')).toBeTruthy();
+    });
+
+    it('draws the attachment field when it is given the attachments', async () => {
+      await render(FormPreview, {
+        inputs: { definition: def, form: buildFillForm(def), attachments: new AttachmentsState() },
+        providers: [{ provide: AttachmentsApi, useValue: {} }],
+      });
+
+      expect(await screen.findByLabelText('Contract')).toBeTruthy();
+      expect(screen.queryByText('Not available yet')).toBeNull();
+    });
   });
 
   describe('a list field', () => {

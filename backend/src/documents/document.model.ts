@@ -46,6 +46,8 @@ export interface EditableDocument {
 }
 
 /** What the edit page needs: the document, the form version it was created with, and who/what its fields can pick. */
+import type { AttachmentSummary } from './attachment.model.js';
+
 export interface EditDocumentForm {
   document: {
     id: string;
@@ -56,6 +58,8 @@ export interface EditDocumentForm {
   definition: FormDefinition;
   users: { id: string; name: string }[];
   lists: Record<string, ListChoice[]>;
+  /** The files attached to the `file` fields (not removed ones). */
+  attachments: AttachmentSummary[];
 }
 
 /** A saved document, plus the signed PUT for its file when one was announced. */
@@ -94,6 +98,8 @@ export interface LandedResult {
 export interface ObjectStore {
   download(bucket: string, name: string): Promise<Buffer>;
   upload(bucket: string, path: string, text: string): Promise<void>;
+  /** The size in bytes of an object, or null when it does not exist. */
+  size(bucket: string, name: string): Promise<number | null>;
 }
 
 export interface OkfInput {

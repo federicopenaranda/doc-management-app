@@ -1,3 +1,4 @@
+import type { Attachment } from '../attachments/attachment.model';
 import type { FormDefinition } from '../document-types/form-designer/form.model';
 
 /** One document of the client of the logged-in user, as the list shows it. */
@@ -52,4 +53,6 @@ export interface EditDocumentForm {
   definition: FormDefinition;
   users: { id: string; name: string }[];
   lists: Record<string, { id: string; name: string; code: string | null }[]>;
+  /** The saved files of the `file` fields (not removed ones). */
+  attachments: Attachment[];
 }

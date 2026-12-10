@@ -7,6 +7,9 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AttachmentsApi } from '../attachments/attachments-api';
+import { AttachmentsState, missingRequiredFiles } from '../attachments/attachments-state';
+import { uploadAttachments } from '../attachments/upload-attachments';
 import { buildFillForm, fillFormValues } from '../document-types/form-designer/fill-form';
 import { FormPreview } from '../document-types/form-designer/form-preview';
 import type { LoadState } from '../shared/load-state.model';
@@ -15,7 +18,7 @@ import type { NewDocumentForm } from './document.model';
 import { sha256Hex } from './file-hash';
 import { PUT_FILE } from './put-file';
 
-type Phase = 'editing' | 'hashing' | 'saving' | 'uploading';
+type Phase = 'editing' | 'hashing' | 'saving' | 'uploading' | 'attaching';
 type Problem =
   | { kind: 'duplicate'; typeName: string; createdAt: string }
   | { kind: 'form-changed' }
@@ -42,6 +45,7 @@ const errorsOf = (error: unknown): ApiError[] =>
 export class DocumentEntryPage {
   private readonly api = inject(DocumentEntryApi);
   private readonly put = inject(PUT_FILE);
+  private readonly attachmentsApi = inject(AttachmentsApi);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -52,6 +56,8 @@ export class DocumentEntryPage {
   protected readonly loaded = signal<NewDocumentForm | null>(null);
   protected readonly form = signal<FormGroup<Record<string, AbstractControl>> | null>(null);
   protected readonly file = signal<File | null>(null);
+  /** The files picked for the `file` fields. */
+  protected readonly attachments = new AttachmentsState();
   protected readonly phase = signal<Phase>('editing');
   protected readonly progress = signal(0);
   protected readonly problem = signal<Problem | null>(null);
@@ -96,7 +102,8 @@ export class DocumentEntryPage {
     if (!loaded || !form || this.phase() !== 'editing') return;
     this.problem.set(null);
     form.markAllAsTouched();
-    if (form.invalid) {
+    this.attachments.submitted.set(true);
+    if (form.invalid || missingRequiredFiles(loaded.form.definition, this.attachments).length > 0) {
       this.focusFirstProblem();
       return;
     }
@@ -123,12 +130,21 @@ export class DocumentEntryPage {
           .then((status) => status >= 200 && status < 300)
           .catch(() => false);
       }
+      this.phase.set('attaching');
+      const failedFiles = await uploadAttachments(
+        this.attachmentsApi,
+        this.put,
+        created.id,
+        this.attachments,
+      );
       this.done = true;
       // The record is saved either way: never back to the form, so a second Save cannot add it twice.
       this.snack.open(
-        uploaded
-          ? $localize`:@@entry.saved:Document saved`
-          : $localize`:@@entry.saved-no-file:Document saved, but the file could not be uploaded`,
+        !uploaded
+          ? $localize`:@@entry.saved-no-file:Document saved, but the file could not be uploaded`
+          : failedFiles > 0
+            ? $localize`:@@entry.saved-no-files:Document saved, but some files could not be uploaded`
+            : $localize`:@@entry.saved:Document saved`,
         undefined,
         { duration: 6000 },
       );
@@ -140,7 +156,8 @@ export class DocumentEntryPage {
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.done && (this.form()?.dirty || this.file())) event.preventDefault();
+    if (!this.done && (this.form()?.dirty || this.file() || this.attachments.hasChanges()))
+      event.preventDefault();
   }
 
   private showError(error: unknown, form: FormGroup<Record<string, AbstractControl>>): void {

@@ -18,6 +18,7 @@
           [form]="form()"
           [users]="loaded.users"
           [lists]="loaded.lists"
+          [attachments]="attachments"
         />
 
         <div class="flex flex-col gap-2">
@@ -88,6 +89,9 @@
           }
           @case ('saving') {
             <p role="status" i18n>Saving…</p>
+          }
+          @case ('attaching') {
+            <p role="status" i18n>Uploading files…</p>
           }
           @case ('uploading') {
             <p role="status" i18n>Uploading file… {{ progress() }}%</p>

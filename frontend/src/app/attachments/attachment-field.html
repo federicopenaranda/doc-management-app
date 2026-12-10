@@ -1,0 +1,78 @@
+<fieldset class="mb-3 flex flex-col gap-1">
+  <legend class="text-sm font-medium">
+    {{ field().label }}
+    @if (required()) {
+      <span aria-hidden="true">*</span>
+    }
+  </legend>
+  <p class="text-xs text-(--mat-sys-on-surface-variant)" i18n>
+    Accepted: {{ accept() }}. Up to {{ maxSizeMb() }} MB each, up to {{ maxFiles() }} files.
+  </p>
+
+  @if (state().activeOf(key()).length > 0 || state().addedOf(key()).length > 0) {
+    <ul class="flex flex-col">
+      @for (attachment of state().activeOf(key()); track attachment.id) {
+        <li class="flex items-center gap-1 text-sm">
+          <mat-icon aria-hidden="true" fontIcon="attach_file" />
+          <span class="break-all">{{ attachment.name }}</span>
+          @if (attachment.confirmed) {
+            <span class="text-(--mat-sys-on-surface-variant)">{{
+              formatSize(attachment.sizeBytes)
+            }}</span>
+            @if (documentId()) {
+              <button
+                matButton
+                type="button"
+                [attr.aria-label]="viewLabel(attachment)"
+                (click)="view(attachment)"
+              >
+                <mat-icon aria-hidden="true" fontIcon="open_in_new" />
+                <ng-container i18n>View</ng-container>
+              </button>
+            }
+          } @else {
+            <span class="text-(--mat-sys-error)" i18n>(not received)</span>
+          }
+          <button
+            matIconButton
+            type="button"
+            [attr.aria-label]="removeLabel(attachment.name)"
+            (click)="state().remove(attachment.id)"
+          >
+            <mat-icon fontIcon="close" />
+          </button>
+        </li>
+      }
+      @for (file of state().addedOf(key()); track file) {
+        <li class="flex items-center gap-1 text-sm">
+          <mat-icon aria-hidden="true" fontIcon="upload_file" />
+          <span class="break-all">{{ file.name }}</span>
+          <span class="text-(--mat-sys-on-surface-variant)">{{ formatSize(file.size) }}</span>
+          <button
+            matIconButton
+            type="button"
+            [attr.aria-label]="removeLabel(file.name)"
+            (click)="state().unadd(key(), file)"
+          >
+            <mat-icon fontIcon="close" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <input
+    type="file"
+    multiple
+    class="text-sm"
+    [attr.aria-label]="field().label"
+    (change)="pick($event)"
+  />
+
+  @for (problem of problems(); track problem) {
+    <p role="alert" class="text-sm text-red-800">{{ problem }}</p>
+  }
+  @if (missing()) {
+    <p role="alert" class="text-sm text-red-800" i18n>Add at least one file</p>
+  }
+</fieldset>
