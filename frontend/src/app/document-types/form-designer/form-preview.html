@@ -178,10 +178,18 @@
               </fieldset>
             }
             @case ('file') {
-              <p class="mb-3 text-sm">
-                {{ field.label }}:
-                <span class="text-(--mat-sys-on-surface-variant)" i18n>Not available yet</span>
-              </p>
+              @if (attachments(); as attachments) {
+                <dms-attachment-field
+                  [field]="field"
+                  [state]="attachments"
+                  [documentId]="documentId()"
+                />
+              } @else {
+                <p class="mb-3 text-sm">
+                  {{ field.label }}:
+                  <span class="text-(--mat-sys-on-surface-variant)" i18n>Not available yet</span>
+                </p>
+              }
             }
             @default {
               <mat-form-field class="w-full">

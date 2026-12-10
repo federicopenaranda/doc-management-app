@@ -15,6 +15,8 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
+import { AttachmentField } from '../../attachments/attachment-field';
+import type { AttachmentsState } from '../../attachments/attachments-state';
 import { buildFillForm } from './fill-form';
 import type { FormDefinition, FormField, FormOption, ListChoice, UserOption } from './form.model';
 import { isPredefined, predefinedOptions } from './predefined-lists';
@@ -26,6 +28,7 @@ import { isPredefined, predefinedOptions } from './predefined-lists';
 @Component({
   selector: 'dms-form-preview',
   imports: [
+    AttachmentField,
     MatCheckbox,
     MatError,
     MatFormField,
@@ -52,6 +55,10 @@ export class FormPreview {
   readonly users = input<UserOption[]>([]);
   /** What a list field can pick, by list id (the items of the client's custom lists); the designer has none. */
   readonly lists = input<Record<string, ListChoice[]>>({});
+  /** The files of the `file` fields while filling in; without it (the designer) they are not available. */
+  readonly attachments = input<AttachmentsState | null>(null);
+  /** The saved document, to open its files; null while adding. */
+  readonly documentId = input<string | null>(null);
   private readonly locale = inject(LOCALE_ID);
   private readonly predefined = new Map<string, FormOption[]>();
 

@@ -25,6 +25,7 @@ const loaded: EditDocumentForm = {
   },
   users: [],
   lists: {},
+  attachments: [],
 };
 
 async function setup(editForm: () => Promise<EditDocumentForm> = async () => loaded) {
