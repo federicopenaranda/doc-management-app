@@ -5,6 +5,12 @@ import {
   type FormControl,
   type FormGroup,
 } from '@angular/forms';
+import {
+  MatDatepicker,
+  MatDatepickerInput,
+  MatDatepickerToggle,
+} from '@angular/material/datepicker';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatError, MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
@@ -30,6 +36,9 @@ import { isPredefined, predefinedOptions } from './predefined-lists';
   imports: [
     AttachmentField,
     MatCheckbox,
+    MatDatepicker,
+    MatDatepickerInput,
+    MatDatepickerToggle,
     MatError,
     MatFormField,
     MatIcon,
@@ -46,6 +55,7 @@ import { isPredefined, predefinedOptions } from './predefined-lists';
     NgTemplateOutlet,
     ReactiveFormsModule,
   ],
+  providers: [provideNativeDateAdapter()],
   templateUrl: './form-preview.html',
 })
 export class FormPreview {
@@ -149,8 +159,6 @@ export class FormPreview {
         return 'url';
       case 'phone':
         return 'tel';
-      case 'date':
-        return 'date';
       case 'time':
         return 'time';
       case 'datetime':

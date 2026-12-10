@@ -168,14 +168,36 @@
                 <div class="flex gap-2">
                   <mat-form-field class="flex-1">
                     <mat-label i18n>From</mat-label>
-                    <input matInput type="date" [formControl]="part(field, 'from')" />
+                    <input matInput [matDatepicker]="from" [formControl]="part(field, 'from')" />
+                    <mat-datepicker-toggle matIconSuffix [for]="from" />
+                    <mat-datepicker #from />
                   </mat-form-field>
                   <mat-form-field class="flex-1">
                     <mat-label i18n>To</mat-label>
-                    <input matInput type="date" [formControl]="part(field, 'to')" />
+                    <input matInput [matDatepicker]="to" [formControl]="part(field, 'to')" />
+                    <mat-datepicker-toggle matIconSuffix [for]="to" />
+                    <mat-datepicker #to />
                   </mat-form-field>
                 </div>
               </fieldset>
+            }
+            @case ('date') {
+              <mat-form-field class="w-full">
+                <mat-label>{{ field.label }}</mat-label>
+                <input
+                  matInput
+                  [matDatepicker]="day"
+                  [formControl]="control(field)"
+                  [required]="field.required"
+                />
+                <mat-datepicker-toggle matIconSuffix [for]="day" />
+                <mat-datepicker #day />
+                @if (problem(field)) {
+                  <mat-error
+                    ><ng-container *ngTemplateOutlet="problemText; context: { $implicit: field }"
+                  /></mat-error>
+                }
+              </mat-form-field>
             }
             @case ('file') {
               @if (attachments(); as attachments) {
