@@ -207,6 +207,25 @@ export function bootstrapStatements(iamUser) {
     'CREATE UNIQUE INDEX IF NOT EXISTS client_custom_list_item_name_key ON client_custom_list_item (list_id, lower(name)) WHERE archived_at IS NULL',
     'CREATE UNIQUE INDEX IF NOT EXISTS client_custom_list_item_code_key ON client_custom_list_item (list_id, lower(code)) WHERE archived_at IS NULL AND code IS NOT NULL',
     `GRANT SELECT, INSERT, UPDATE ON client_custom_list_item TO ${quoteIdent(iamUser)}`,
+    // Files attached to the `file` fields of a document (the original file is not here). Removing one only marks it, so the
+    // history stays; the object stays in the bucket. confirmed_at is set when the file is seen in the bucket.
+    `CREATE TABLE IF NOT EXISTS document_attachment (
+  id uuid PRIMARY KEY,
+  document_id uuid NOT NULL REFERENCES documents(id),
+  field_key text NOT NULL,
+  file_name text NOT NULL,
+  content_type text NOT NULL,
+  size_bytes bigint NOT NULL,
+  storage_path text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES users(id),
+  confirmed_at timestamptz,
+  removed_at timestamptz,
+  removed_by uuid REFERENCES users(id)
+)`,
+    'CREATE UNIQUE INDEX IF NOT EXISTS document_attachment_storage_path_key ON document_attachment (storage_path)',
+    'CREATE INDEX IF NOT EXISTS document_attachment_document_idx ON document_attachment (document_id, field_key) WHERE removed_at IS NULL',
+    `GRANT SELECT, INSERT, UPDATE ON document_attachment TO ${quoteIdent(iamUser)}`,
   ];
 }
 

@@ -335,6 +335,46 @@ describe('bootstrapStatements', () => {
     });
   });
 
+  describe('document attachments', () => {
+    const table = sql.find((s) =>
+      s.includes('CREATE TABLE IF NOT EXISTS document_attachment'),
+    );
+    const index = (name) => sql.find((s) => s.includes(name));
+
+    it('creates the table, owned by a document, with who added and removed and when', () => {
+      expect(table).toMatch(
+        /document_id uuid NOT NULL REFERENCES documents\(id\)/,
+      );
+      expect(table).toMatch(/field_key text NOT NULL/);
+      expect(table).toMatch(/file_name text NOT NULL/);
+      expect(table).toMatch(/content_type text NOT NULL/);
+      expect(table).toMatch(/size_bytes bigint NOT NULL/);
+      expect(table).toMatch(/storage_path text NOT NULL/);
+      expect(table).toMatch(/created_by uuid REFERENCES users\(id\)/);
+      expect(table).toMatch(/confirmed_at timestamptz/);
+      expect(table).toMatch(/removed_at timestamptz/);
+      expect(table).toMatch(/removed_by uuid REFERENCES users\(id\)/);
+    });
+
+    it('keeps each object path once and indexes the active files of a field', () => {
+      expect(index('document_attachment_storage_path_key')).toMatch(
+        /UNIQUE INDEX IF NOT EXISTS document_attachment_storage_path_key ON document_attachment \(storage_path\)/,
+      );
+      expect(index('document_attachment_document_idx')).toMatch(
+        /ON document_attachment \(document_id, field_key\) WHERE removed_at IS NULL/,
+      );
+    });
+
+    it('lets the backend identity read, add and change it, never delete', () => {
+      expect(sql).toContain(
+        `GRANT SELECT, INSERT, UPDATE ON document_attachment TO "${iamUser}"`,
+      );
+      expect(
+        sql.some((s) => /DELETE/.test(s) && s.includes('document_attachment')),
+      ).toBe(false);
+    });
+  });
+
   describe('roles', () => {
     const roles = sql.find((s) =>
       s.includes('CREATE TABLE IF NOT EXISTS roles'),
