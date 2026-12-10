@@ -1,4 +1,4 @@
-<section aria-labelledby="entry-title" class="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+<section aria-labelledby="entry-title" class="mx-auto flex max-w-5xl flex-col gap-4 p-8">
   @switch (state()) {
     @case ('loading') {
       <p role="status" i18n>Loading the form…</p>
@@ -13,41 +13,46 @@
       @if (loaded(); as loaded) {
         <h2 id="entry-title" class="text-2xl font-medium" i18n>New {{ loaded.type.name }}</h2>
 
-        <dms-form-preview
-          [definition]="loaded.form.definition"
-          [form]="form()"
-          [users]="loaded.users"
-          [lists]="loaded.lists"
-          [attachments]="attachments"
-        />
-
-        <div class="flex flex-col gap-2">
-          <label for="digital-document" class="text-sm font-medium" i18n
-            >Digital document (optional)</label
+        <div class="flex flex-col gap-6 md:flex-row md:items-start">
+          <div
+            class="flex flex-col gap-2 rounded border border-(--mat-sys-outline-variant) p-4 md:w-64 md:shrink-0"
           >
-          <input
-            #picker
-            id="digital-document"
-            type="file"
-            class="text-sm"
-            [disabled]="phase() !== 'editing'"
-            (change)="choose($event)"
-          />
-          @if (file(); as file) {
-            <p class="flex items-center gap-1 text-sm">
-              <mat-icon aria-hidden="true" fontIcon="attach_file" />
-              {{ file.name }}
-              <button
-                matIconButton
-                type="button"
-                [disabled]="phase() !== 'editing'"
-                [attr.aria-label]="removeLabel(file)"
-                (click)="removeFile(picker)"
-              >
-                <mat-icon fontIcon="close" />
-              </button>
-            </p>
-          }
+            <label for="digital-document" class="text-sm font-medium" i18n
+              >Digital document (optional)</label
+            >
+            <input
+              #picker
+              id="digital-document"
+              type="file"
+              class="text-sm"
+              [disabled]="phase() !== 'editing'"
+              (change)="choose($event)"
+            />
+            @if (file(); as file) {
+              <p class="flex items-center gap-1 text-sm">
+                <mat-icon aria-hidden="true" fontIcon="attach_file" />
+                {{ file.name }}
+                <button
+                  matIconButton
+                  type="button"
+                  [disabled]="phase() !== 'editing'"
+                  [attr.aria-label]="removeLabel(file)"
+                  (click)="removeFile(picker)"
+                >
+                  <mat-icon fontIcon="close" />
+                </button>
+              </p>
+            }
+          </div>
+          <div class="min-w-0 flex-1">
+            <dms-form-preview
+              [definition]="loaded.form.definition"
+              [form]="form()"
+              [users]="loaded.users"
+              [lists]="loaded.lists"
+              [attachments]="attachments"
+            />
+          </div>
         </div>
 
         @if (problem(); as problem) {

@@ -41,7 +41,7 @@ Sandbox GCP project `doc-management-sandbox` (us-west1), all applied and live. *
 
 ## Smaller items
 
-- **UI follow-ups (owner, 2026-12-10):** (1) use the Angular Material Datepicker for the date fields (date, date-time, date range) instead of the native inputs; (2) in the document form, put the original-file field (the one Tika processes) on the left side of the form so nobody confuses that special field with the additional-file (`file`) fields.
+- **UI follow-ups (owner, 2026-12-10):** (1) Material Datepicker: done for date and date range (PR #90); date-time, time and the designer's default/min/max inputs still native; (2) done on the add page: in the document form, put the original-file field (the one Tika processes) on the left side of the form so nobody confuses that special field with the additional-file (`file`) fields.
 - Smaller ideas: retry an original file that did not arrive; form conditions (show/hide fields); history of document value changes; the blueprint sync is broken ("upload route" transform).
 - `knip` warnings that were already there: unused type `UploadStatus`, unlisted `@angular-eslint/builder`.
 - Known shortcuts (`shortcut:` comments in code): users list has no paging; expired `refresh_tokens` rows are never cleaned; the JSON-schema forms rule of `CLAUDE.md` is not applied (forms use Reactive Forms).
