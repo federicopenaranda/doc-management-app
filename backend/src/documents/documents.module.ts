@@ -7,6 +7,9 @@ import { AuthModule } from '../auth/auth.module.js';
 import { CustomListsModule } from '../custom-lists/custom-lists.module.js';
 import { DocumentTypesModule } from '../document-types/document-types.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
+import { AttachmentsController } from './attachments.controller.js';
+import { AttachmentsRepository } from './attachments.repository.js';
+import { AttachmentsService } from './attachments.service.js';
 import { DocumentEntryController } from './document-entry.controller.js';
 import { DocumentEntryService } from './document-entry.service.js';
 import { DocumentsController } from './documents.controller.js';
@@ -27,6 +30,7 @@ import { TikaClient } from './tika.client.js';
     UploadsModule,
   ],
   controllers: [
+    AttachmentsController,
     DocumentEntryController,
     DocumentsController,
     DocumentsListController,
@@ -36,6 +40,8 @@ import { TikaClient } from './tika.client.js';
     DocumentsRepository,
     DocumentsListService,
     DocumentEntryService,
+    AttachmentsRepository,
+    AttachmentsService,
     PubsubOidcGuard,
     { provide: OBJECT_STORE, useFactory: () => gcsObjectStore() },
     {

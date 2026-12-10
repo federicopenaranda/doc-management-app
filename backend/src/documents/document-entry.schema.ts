@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // The name becomes the object name in the bucket: no folders, no control characters.
-const fileName = z
+export const fileName = z
   .string()
   .min(1)
   .max(255)

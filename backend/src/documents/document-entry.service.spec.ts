@@ -12,6 +12,7 @@ import type { DocumentTypesRepository } from '../document-types/document-types.r
 import type { FormsRepository } from '../document-types/forms/forms.repository.js';
 import type { FormDefinition } from '../document-types/forms/form.model.js';
 import type { CustomListsRepository } from '../custom-lists/custom-lists.repository.js';
+import type { AttachmentsRepository } from './attachments.repository.js';
 import type { UrlSigner } from '../uploads/upload.model.js';
 import { DocumentEntryService } from './document-entry.service.js';
 import {
@@ -137,6 +138,7 @@ function setup() {
     bySha256: vi.fn().mockResolvedValue(null),
     releaseStaleSha256: vi.fn().mockResolvedValue(undefined),
   };
+  const attachments = { activeOf: vi.fn().mockResolvedValue([]) };
   const sign = vi.fn().mockResolvedValue('https://signed');
   const service = new DocumentEntryService(
     users as unknown as UsersRepository,
@@ -147,8 +149,18 @@ function setup() {
     { get: () => 'bucket-1' } as unknown as ConfigService<Env, true>,
     () => NOW,
     customLists as unknown as CustomListsRepository,
+    attachments as unknown as AttachmentsRepository,
   );
-  return { service, users, types, forms, documents, sign, customLists };
+  return {
+    service,
+    users,
+    types,
+    forms,
+    documents,
+    sign,
+    customLists,
+    attachments,
+  };
 }
 
 const body = (over: object = {}) => ({
@@ -502,9 +514,38 @@ describe('DocumentEntryService editing', () => {
       definition,
       users: [],
       lists: {},
+      attachments: [],
     });
     expect(forEdit).toHaveBeenCalledWith('d1', 'c1');
     expect(forms.latestPublished).not.toHaveBeenCalled();
+  });
+
+  it('lists the active attachments of the document, without the storage path', async () => {
+    const { service, attachments } = editSetup();
+    attachments.activeOf.mockResolvedValue([
+      {
+        id: 'a1',
+        fieldKey: 'contract',
+        name: 'c.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 1000,
+        confirmed: true,
+        storagePath: 'attachments/x',
+      },
+    ]);
+
+    const result = await service.editForm('u1', 'd1');
+
+    expect(attachments.activeOf).toHaveBeenCalledWith('d1');
+    expect(result.attachments).toEqual([
+      {
+        id: 'a1',
+        fieldKey: 'contract',
+        name: 'c.pdf',
+        sizeBytes: 1000,
+        confirmed: true,
+      },
+    ]);
   });
 
   it('offers users and list items for the fields of that version', async () => {

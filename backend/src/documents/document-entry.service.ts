@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AttachmentsRepository } from './attachments.repository.js';
 import { UsersRepository } from '../auth/users.repository.js';
 import type { Env } from '../config/env.validation.js';
 import { CustomListsRepository } from '../custom-lists/custom-lists.repository.js';
@@ -65,6 +66,7 @@ export class DocumentEntryService {
     private readonly config: ConfigService<Env, true>,
     @Inject(NOW) private readonly now: () => Date,
     private readonly customLists: CustomListsRepository,
+    private readonly attachments: AttachmentsRepository,
   ) {}
 
   async newForm(userId: string, typeId: string): Promise<NewDocumentForm> {
@@ -99,6 +101,15 @@ export class DocumentEntryService {
         ? await this.users.assignableOfClient(access.clientId)
         : [],
       lists: await this.listChoices(access.clientId, form.definition),
+      attachments: (await this.attachments.activeOf(document.id)).map(
+        ({ id, fieldKey, name, sizeBytes, confirmed }) => ({
+          id,
+          fieldKey,
+          name,
+          sizeBytes,
+          confirmed,
+        }),
+      ),
     };
   }
 
