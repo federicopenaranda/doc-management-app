@@ -94,6 +94,8 @@ export interface LandedResult {
 export interface ObjectStore {
   download(bucket: string, name: string): Promise<Buffer>;
   upload(bucket: string, path: string, text: string): Promise<void>;
+  /** The size in bytes of an object, or null when it does not exist. */
+  size(bucket: string, name: string): Promise<number | null>;
 }
 
 export interface OkfInput {

@@ -23,6 +23,7 @@ function setup(
   const store = {
     download: vi.fn().mockResolvedValue(Buffer.from('bytes')),
     upload: vi.fn().mockResolvedValue(undefined),
+    size: vi.fn().mockResolvedValue(null),
   };
   const extract = vi.fn().mockResolvedValue(tikaResult);
   const tika = { extract } as unknown as TikaClient;
