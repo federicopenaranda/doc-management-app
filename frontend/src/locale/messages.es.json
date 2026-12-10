@@ -344,6 +344,16 @@
     "99764686865461728": " Editar {$INTERPOLATION} ",
     "7585826646011739428": "Editar",
     "documents.edit-aria": "Editar {$type}",
-    "7619560701830330401": "Cargando"
+    "7619560701830330401": "Cargando",
+    "3903511533404250049": " Aceptados: {$INTERPOLATION}. Hasta {$INTERPOLATION_1} MB cada uno, hasta {$INTERPOLATION_2} archivos. ",
+    "1498983752416848503": "(no recibido)",
+    "3021049886480996640": "Agrega al menos un archivo",
+    "attachment.view-aria": "Ver {$name}",
+    "attachment.remove-aria": "Quitar {$name}",
+    "attachment.invalid-type": "\"{$name}\" no es aceptado por este campo",
+    "attachment.too-large": "\"{$name}\" pesa más de {$max} MB",
+    "attachment.too-many": "\"{$name}\" no cabe: este campo no admite más archivos",
+    "entry.saved-no-files": "Documento guardado, pero algunos archivos no se pudieron subir",
+    "6833170708665911355": "Subiendo archivos…"
   }
 }

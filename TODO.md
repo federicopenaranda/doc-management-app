@@ -23,7 +23,7 @@ Sandbox GCP project `doc-management-sandbox` (us-west1), all applied and live. *
 
 ## Next up (suggested order)
 
-0. **Secondary files (in progress):** the designed `file` fields still show "Not available yet". Upload, view and replace files of those fields, stored under `attachments/<client folder>/…`, separate from the original that Tika processes.
+0. **Secondary files (built 2026-12-10 on `feature/secondary-files`, not merged):** the `file` fields of a form take files when adding and editing a document (kinds, size and count from the field; required needs at least one). Table `document_attachment` (already applied to sandbox with `db:bootstrap`); objects under `attachments/<client folder>/<document id>/<field key>/<attachment id>/<file>`; announce → signed PUT → confirm (`/documents/:id/attachments`), remove only marks `removed_at`. The API does not enforce a required file field (the pages do). Design: `docs/superpowers/specs/2026-12-10-secondary-files-design.md`.
 
 1. **Activity log (audit trail):** who created, edited, disabled, archived or restored whom, and when. Use the brainstorming skill first. This is where the "history is very important" requirement lands.
 2. **Roles and permissions (SCRUM-17):** decides who may create/edit/disable/archive users (today any logged-in user can).
